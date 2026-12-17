@@ -1,30 +1,48 @@
-# LOS SOLIS — Open-World 3D Sandbox (Phase 1.5)
+# SAN SOLIS — Open-World 3D Sandbox (Phase 3)
 
-Photorealistic web-based 3D open-world coastal metropolis built with **Vite**, **TypeScript**, **Three.js**, **Rapier3D**, and the **Web Audio API**.
+Photorealistic web-based 3D open-world San Francisco-inspired coastal metropolis built with **Vite**, **TypeScript**, **Three.js**, **Rapier3D**, and the **Web Audio API**.
 
-## Phase 1.5 Additions
-- **Ocean Water & Buoyancy Physics (`oceanBuoyancy.ts`)**: Upgraded dynamic coastal ocean shader with shared CPU/GLSL wave height sampling, coastal turquoise shallows, subsurface crest scattering, surf foam, a Rapier3D buoyancy sensor plane + seabed floor, multi-point Archimedes `BuoyancyController` ready for swimming and boats, and live floating maritime buoys and harbor speedboats.
-- **Solis International Airport (`hubsBuilder.ts`)**: Two long marked asphalt runways (`09R/27L`, `09L/27R`), instanced emissive edge/threshold/taxiway lights, sequenced flashing ocean approach lights, taxiways, curved-roof glass terminal with 5 jet bridges and parked airliners, 48 m glass ATC tower with rotating beacon, 3 genuinely open walk-in/fly-in vaulted hangars, perimeter fencing, and 4 breakable perimeter gates connected to the city via Airport Blvd and causeway.
-- **Expanded Container Shipping Port (`hubsBuilder.ts`)**: Deep-water east/west finger piers, 6 total ship-to-shore gantry cranes, expanded instanced multi-color container yards, 2 moored cargo ships at berths, port access boulevards, and 2 sloped concrete boat launch ramps with matching angled Rapier3D colliders and floating jetties.
-- **Central Train Station & Looping Railway (`railwaySystem.ts`)**: `Solis Central` vaulted glass-and-steel station with twin platforms, `Oceanfront` elevated station, a hybrid elevated/ground-level railway loop circling all city districts (with instanced rails, sleepers, ballast, and viaduct piers), 4 animated grade crossings with flashing red lights, motorized gate arms, and procedural Web Audio crossing bells, plus an animated 5-car metro/freight train backed by kinematic Rapier3D bodies so players can jump onto or ride it (`T` to ride).
-- **Fort Solis Military Base (`hubsBuilder.ts`)**: Fenced east outskirts airfield connected directly beneath the elevated highway along `Z = 0`, featuring a reinforced runway with tactical lighting, 4 open hardened fighter jet hangars with parked delta-wing jets, 3 concrete bunkers, 6 watchtowers with sweeping night spotlight cones, 3 rotating radar dishes + geodesic radome, covered tank bays with 4 parked MBTs, ops HQ, helipad, and 2 breakable heavy security gates.
+---
 
-## Phase 1 Highlights
-- **Photorealism & Post-Processing**: `ACESFilmicToneMapping`, `PCFSoftShadowMap` (texel-snapped directional sun/moon shadows), `SSAOPass`, `UnrealBloomPass`, custom depth-reconstructed volumetric height fog with Mie sun scattering, and dynamically updated `PMREMGenerator` environment maps.
-- **Dynamic Sky & Weather**: Custom GLSL Rayleigh/Mie atmosphere shader with sun disc, moon, twinkling stars, drifting self-shadowed procedural clouds, smooth day/night cycle, dynamic rain showers, storm lightning/thunder, and clearcoat wet-road puddle reflections (dynamically baked roughness map + clearcoat response) that persist and dry gradually after rain.
-- **Multi-District Coastal Metropolis**:
-  - **Downtown**: Glass curtain-wall skyscrapers with tiered setbacks, glowing lobbies, rooftop HVAC, helipads, blinking aviation beacons, architectural LED crowns, animated dusk/night window lighting, and a central fountain plaza.
-  - **Palm-Lined Beachfront**: Ocean Drive boardwalk, sloping golden sand beach, animated custom-shader Pacific ocean with Fresnel reflections, turquoise shallows, surf foam, lifeguard towers, umbrellas, beachfront helipad, and wooden pier with a rotating illuminated Ferris wheel.
-  - **Coastal Highway**: Elevated 4-lane viaduct with concrete T-piers, barriers, overhead sign gantries, lamps, and smooth sloped driveable on/off ramps.
-  - **Industrial Docks**: Concrete quay apron, 3 gantry cranes, instanced stacked corrugated shipping containers, cylindrical fuel storage tanks, warehouses, and a moored cargo ship.
-  - **Solis Hills**: Rolling vertex-colored procedural terrain with a matching Rapier3D trimesh collider, instanced cypress/pine groves, modern cantilevered illuminated hillside villas, and the giant illuminated `LOS SOLIS` landmark sign.
-- **Destructible Street Props (Rapier3D)**:
-  - Fire hydrants that snap off dynamically and spray continuous water particle fountains
-  - Shattering glass bus-stop shelters with shard bursts and Web Audio shatter effects
-  - Toppling streetlamps (with pooled dynamic night lights & volumetric cones) and cycling traffic lights (Red/Yellow/Green)
-  - Chain-reacting explosive red fuel barrels and wooden crates
-- **Free-Roam Fly Camera & Inspector HUD**: Damped 6-DOF fly camera, quick-fly district presets, time-of-day slider & presets, weather presets, post-processing toggles, live FPS/draw-call readout, and left-click prop smashing.
-- **Asset Pipeline Ready**: Local Draco decoder (`/public/draco/`) and manifest (`/public/models/manifest.json`) are pre-wired for Phase 2 Blender 3.6 `.glb` models.
+## Current Capabilities (Phases 1 – 3)
+
+### Phase 3: Third-Person Controller, God Mode & Full 8-Weapon Arsenal
+- **Articulated Third-Person Character Controller (`src/player/playerController.ts`)**:
+  - Spawns the smooth anatomical `civilian_casual` character rig from `AssetLoader` with a Rapier3D dynamic capsule collider, slope projection on steep San Francisco hills, and a damped third-person orbit camera with over-the-shoulder aiming zoom and Rapier3D camera collision zoom.
+  - Procedural skeletal joint animations (`Hips`, `Spine`, `Head`, `Arm_L`, `Arm_R`, `Leg_L`, `Leg_R`) for idle breathing, walking, sprinting (`Shift`), jumping & 2.3× Super-Jump (`Space`), ocean/bay swimming with buoyancy (`OceanSystem`), upper-body weapon aiming & recoil, and Rapier3D ragdoll physics (`R` to test, `Space` or 1.6 s God Mode auto-recovery).
+- **God Mode on Spawn & Categorized `[F1]` Sandbox Menu (`src/ui/phase1Hud.ts`)**:
+  - God Mode enabled by default on spawn (`G` or `[F1]` toggles): infinite health, infinite stamina, infinite ammo / no reload, super-jump, vehicle invulnerability, and a toggleable **Free-Roam Fly-Cam** mode.
+  - Categorized `[F1]` **32-Vehicle Spawner** organized into **Ground (20)**, **Aircraft (8)**, **Military (2)**, and **Boats (2)** — spawns any Phase 2 vehicle directly in front of the player with Rapier3D physics (and ocean buoyancy for boats).
+- **Full 8-Weapon Radial Wheel & Ballistics (`src/weapons/weaponSystem.ts`, `src/ui/weaponWheel.ts`)**:
+  - GTA-style `Tab`-hold radial weapon wheel (plus mouse scroll cycling) with all 8 weapons equipped immediately: **Heavy Pistol**, **Combat PDW**, **Carbine Rifle**, **Heavy Sniper** (with `RMB` full-screen scope), **Pump Shotgun** (8-pellet spread), **Minigun** (spin-up + rotating barrel cluster), **RPG-7** (flying rockets with smoke trails), and **Sticky Bombs** (throwable C4 that sticks to surfaces/bodies and chain-detonates on `RMB` or `G`).
+  - Pooled muzzle flash `PointLight`s, brass shell ejection, tracers, bullet impact decals, sparks, and Rapier3D radial explosive shockwaves that launch nearby destructible street props.
+
+### Phase 2: Manifest-Driven Asset Pipeline, 32 Vehicles & Smooth Characters
+- **Blender 3.6 `.glb` Hot-Swap Architecture (`src/assets/assetLoader.ts`, `public/models/`)**:
+  - Manifest-driven `AssetLoader` (`GLTFLoader` + `DRACOLoader` using `/draco/` and `/models/manifest.json` + `/models/available.json`) that seamlessly overrides procedural stand-ins whenever `.glb` files are dropped into `/public/models/{vehicles,aircraft,military,boats,characters}/`, auto-detecting standardized pivots (`Wheel_FL/FR/RL/RR/F/R`, `Turret`, `Cannon_Barrel`, `Propeller*`, `Rotor_Main`, `Rotor_Tail`, `Afterburner_*`, `Headlight_*`, `Taillight_*`, `SteeringWheel`, `Wake_*`, and character skeletal joints).
+- **Shared Material & Geometry Cache (`src/assets/materialCache.ts`)**:
+  - Shared PBR materials and cached geometries optimized for Intel HD 6000 up through Apple Silicon M4 Max.
+- **32 Distinct Procedural PBR Vehicles + 4 Smooth Human Archetypes**:
+  - **20 Ground Vehicles (`src/assets/proceduralGroundVehicles.ts`)**: Hypercar, Italian V12 Supercar, 1969 Muscle Car, Modern V8 Pony Car, JDM Tuner Coupe, Luxury Sedan, Hatchback, SF Yellow Cab Taxi, Luxury SUV, Off-Road 4×4 Pickup, Retro Van, Box Truck, 18-Wheeler Semi-Truck, City Transit Bus, SF Cable Car, Police Interceptor Cruiser, SWAT Armored Van, Fire Truck (with aerial ladder), Ambulance, and Sport Superbike.
+  - **8 Aircraft (`src/assets/proceduralAircraft.ts`)**: Stealth Fighter, VTOL Jump Jet, Carrier Strike Fighter, Commercial Airliner, Private Business Jet, Propeller Stunt Plane, Turboprop Cargo Plane, and Military Attack Helicopter.
+  - **2 Military & 2 Watercraft (`src/assets/proceduralMilitaryBoats.ts`)**: Main Battle Tank (`Turret` + `Cannon_Barrel`), Military Humvee (HMMWV), High-Speed Powerboat, and Luxury Cruiser Yacht.
+  - **4 Smooth Anatomical Characters (`src/assets/proceduralCharacters.ts`)**: `civilian_casual`, `business_suit`, `police_officer`, and `military_soldier` built with smooth `LatheGeometry`, `CapsuleGeometry`, `SphereGeometry`, and tapered `CylinderGeometry` (zero blocky meshes).
+
+### Phases 1 – 1.9: 4–5× San Francisco Metropolis, 6 Districts & Photorealism Engine
+- **4–5× San Solis Geography & Golden Gate Bridge (`src/world/cityLayout.ts`, `src/world/goldenGateBridge.ts`)**:
+  - 8×8 urban peninsula grid (`768 m × 768 m` core, `~2600 m` bay/hubs footprint) with sculpted San Francisco hills (**Nob Hill, Russian Hill, Pacific Heights, Twin Peaks**), a `560 m` International Orange **Golden Gate Suspension Bridge**, **SFO International Airport**, **Container Shipping Port**, **Fort Solis Military Base** atop the Northern Marin Headlands bluffs, and a `~3200 m` looping hybrid elevated/ground railway (`T` to ride).
+- **6 Distinct SF Districts + GTA District HUD (`src/world/cityBuilder.ts`, `src/world/districtDetails.ts`, `src/world/storefronts.ts`)**:
+  - **Financial District**: Glass-and-steel skyscrapers, Transamerica-style pyramid, elevated skybridges, plaza fountains, LED streetlights, cool blue-white uplighting.
+  - **Chinatown & North Beach**: Brick/stucco buildings, tiered pagoda roofs, Dragon Gate archways, hanging red/gold lantern strings, neon storefronts, steam vents, and graffiti-tagged back alleys with dumpsters and fire escapes.
+  - **Painted Ladies & Pacific Heights**: Pastel Victorian row houses with bay windows, gables, and front stoops stepped along steep hills, plus a winding Lombard-style brick switchback street and vintage globe lamps.
+  - **Fisherman's Wharf & Embarcadero**: Seaside wooden piers, red-brick cannery warehouses, seafood stalls, docked trawlers/yachts, palm-lined promenade, and Ocean Beach Ferris wheel.
+  - **Mission & SoMa Warehouse**: Brick lofts, colorful street-art murals, corrugated metal auto shops, chain-link fences, rooftop water towers, and sodium-vapor orange streetlights.
+  - **Golden Gate Park & Marin Headlands**: Lush meadows, reflective ponds with stone arch bridges, cypress/pine groves, and cliffside scenic overlooks.
+  - Smooth per-district atmospheric fog/night-mood blending and a GTA-style bottom-right District HUD badge.
+- **Photorealism, Procedural PBR Textures & M4 Max Presets (`src/core/textures.ts`, `src/graphics/`)**:
+  - `ACESFilmicToneMapping`, `PCFSoftShadowMap`, `SSAOPass`, `UnrealBloomPass`, custom depth-based `VolumetricFogPass`, `PMREMGenerator` environment maps, dynamic GLSL Rayleigh/Mie sky + clouds/stars/moon, dynamic rain/storms + clearcoat wet-road puddle reflections, custom GLSL ocean + Rapier3D buoyancy, and **Low / Med / High / Ultra (M4 Max 4K shadows · 16× AF · 2× DPR)** presets in `[F1]`.
+
+---
 
 ## Running Locally
 
@@ -35,10 +53,19 @@ npm run dev
 
 Open `http://127.0.0.1:5173`.
 
+Build verification:
+
+```bash
+npm run build
+```
+
 ### Controls
-- `WASD` / Arrow keys — Fly horizontally
-- `E` / `Space` — Ascend · `Q` / `C` — Descend
-- `Shift` — Turbo speed · `Ctrl` — Slow cinematic glide · `Scroll` — Adjust base fly speed
-- `Mouse` (Pointer Lock or right-drag) — Look around
-- `Left Click` — Smash / detonate destructible prop under crosshair
-- `F1` — Toggle Environment & FX inspector panel
+- `WASD` / Arrow keys — Move (or Fly in Free-Roam Fly-Cam mode)
+- `Shift` — Sprint (or Turbo Fly) · `Space` — Jump / Super-Jump (or Recover from Ragdoll)
+- `Mouse` (Pointer Lock) — Orbit camera & aim
+- `Left Click` — Fire active weapon
+- `Right Click` — Aim / Sniper Scope / Detonate Sticky Bombs
+- `Tab` (Hold) — Open 8-Weapon Radial Wheel · `Scroll` — Cycle weapons
+- `G` — Detonate Sticky Bombs (when equipped & placed) or Toggle God Mode
+- `R` — Trigger Ragdoll test · `T` — Ride looping metro/freight train
+- `F1` — Toggle Sandbox, God Mode, 32-Vehicle Spawner, Graphics Presets & Environment panel
