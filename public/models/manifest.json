@@ -1,0 +1,303 @@
+{
+  "version": "2.0.0",
+  "dracoDecoderPath": "/draco/",
+  "directories": {
+    "vehicles": "/models/vehicles/",
+    "aircraft": "/models/aircraft/",
+    "military": "/models/military/",
+    "boats": "/models/boats/",
+    "characters": "/models/characters/"
+  },
+  "vehicles": [
+    {
+      "id": "hypercar",
+      "category": "vehicles",
+      "name": "Apex Hypercar",
+      "path": "/models/vehicles/hypercar.glb",
+      "scale": 1.0,
+      "pivots": ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R", "SteeringWheel"]
+    },
+    {
+      "id": "supercar_v12",
+      "category": "vehicles",
+      "name": "V12 Supercar",
+      "path": "/models/vehicles/supercar_v12.glb",
+      "scale": 1.0,
+      "pivots": ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R", "SteeringWheel"]
+    },
+    {
+      "id": "muscle_1969",
+      "category": "vehicles",
+      "name": "1969 Classic Muscle",
+      "path": "/models/vehicles/muscle_1969.glb",
+      "scale": 1.0,
+      "pivots": ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R", "SteeringWheel"]
+    },
+    {
+      "id": "pony_v8",
+      "category": "vehicles",
+      "name": "Modern V8 Pony Coupe",
+      "path": "/models/vehicles/pony_v8.glb",
+      "scale": 1.0,
+      "pivots": ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R", "SteeringWheel"]
+    },
+    {
+      "id": "jdm_tuner",
+      "category": "vehicles",
+      "name": "Widebody JDM Tuner",
+      "path": "/models/vehicles/jdm_tuner.glb",
+      "scale": 1.0,
+      "pivots": ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R", "SteeringWheel"]
+    },
+    {
+      "id": "luxury_sedan",
+      "category": "vehicles",
+      "name": "Executive Luxury Sedan",
+      "path": "/models/vehicles/luxury_sedan.glb",
+      "scale": 1.0,
+      "pivots": ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R", "SteeringWheel"]
+    },
+    {
+      "id": "hatchback",
+      "category": "vehicles",
+      "name": "Compact Hot Hatchback",
+      "path": "/models/vehicles/hatchback.glb",
+      "scale": 1.0,
+      "pivots": ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R", "SteeringWheel"]
+    },
+    {
+      "id": "sf_taxi",
+      "category": "vehicles",
+      "name": "San Solis Yellow Taxi",
+      "path": "/models/vehicles/sf_taxi.glb",
+      "scale": 1.0,
+      "pivots": ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R", "SteeringWheel"]
+    },
+    {
+      "id": "luxury_suv",
+      "category": "vehicles",
+      "name": "Full-Size Luxury SUV",
+      "path": "/models/vehicles/luxury_suv.glb",
+      "scale": 1.0,
+      "pivots": ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R", "SteeringWheel"]
+    },
+    {
+      "id": "offroad_pickup",
+      "category": "vehicles",
+      "name": "Lifted 4x4 Offroad Pickup",
+      "path": "/models/vehicles/offroad_pickup.glb",
+      "scale": 1.0,
+      "pivots": ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R", "SteeringWheel"]
+    },
+    {
+      "id": "retro_van",
+      "category": "vehicles",
+      "name": "Retro Coastal Surf Van",
+      "path": "/models/vehicles/retro_van.glb",
+      "scale": 1.0,
+      "pivots": ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R", "SteeringWheel"]
+    },
+    {
+      "id": "box_truck",
+      "category": "vehicles",
+      "name": "Commercial Box Truck",
+      "path": "/models/vehicles/box_truck.glb",
+      "scale": 1.0,
+      "pivots": ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R", "SteeringWheel"]
+    },
+    {
+      "id": "semi_truck",
+      "category": "vehicles",
+      "name": "Heavy Semi Tractor",
+      "path": "/models/vehicles/semi_truck.glb",
+      "scale": 1.0,
+      "pivots": ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R", "SteeringWheel"]
+    },
+    {
+      "id": "city_bus",
+      "category": "vehicles",
+      "name": "San Solis Transit Bus",
+      "path": "/models/vehicles/city_bus.glb",
+      "scale": 1.0,
+      "pivots": ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R", "SteeringWheel"]
+    },
+    {
+      "id": "sf_cable_car",
+      "category": "vehicles",
+      "name": "Historic SF Cable Car",
+      "path": "/models/vehicles/sf_cable_car.glb",
+      "scale": 1.0,
+      "pivots": ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R"]
+    },
+    {
+      "id": "police_cruiser",
+      "category": "vehicles",
+      "name": "SFPD Interceptor Cruiser",
+      "path": "/models/vehicles/police_cruiser.glb",
+      "scale": 1.0,
+      "pivots": ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R", "SteeringWheel"]
+    },
+    {
+      "id": "swat_van",
+      "category": "vehicles",
+      "name": "Armored SWAT Tactical Van",
+      "path": "/models/vehicles/swat_van.glb",
+      "scale": 1.0,
+      "pivots": ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R", "SteeringWheel"]
+    },
+    {
+      "id": "fire_truck",
+      "category": "vehicles",
+      "name": "SFFD Ladder Fire Truck",
+      "path": "/models/vehicles/fire_truck.glb",
+      "scale": 1.0,
+      "pivots": ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R", "SteeringWheel"]
+    },
+    {
+      "id": "ambulance",
+      "category": "vehicles",
+      "name": "EMS Paramedic Ambulance",
+      "path": "/models/vehicles/ambulance.glb",
+      "scale": 1.0,
+      "pivots": ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R", "SteeringWheel"]
+    },
+    {
+      "id": "superbike",
+      "category": "vehicles",
+      "name": "1000cc Track Superbike",
+      "path": "/models/vehicles/superbike.glb",
+      "scale": 1.0,
+      "pivots": ["Wheel_F", "Wheel_R", "Headlight_F", "Taillight_R", "SteeringWheel"]
+    },
+    {
+      "id": "stealth_fighter",
+      "category": "aircraft",
+      "name": "Stealth Air Superiority Fighter",
+      "path": "/models/aircraft/stealth_fighter.glb",
+      "scale": 1.0,
+      "pivots": ["Afterburner_L", "Afterburner_R", "Headlight_Nose"]
+    },
+    {
+      "id": "vtol_jumpjet",
+      "category": "aircraft",
+      "name": "VTOL Jump Jet",
+      "path": "/models/aircraft/vtol_jumpjet.glb",
+      "scale": 1.0,
+      "pivots": ["Afterburner_Main", "Headlight_Nose"]
+    },
+    {
+      "id": "carrier_fighter",
+      "category": "aircraft",
+      "name": "Carrier Strike Fighter",
+      "path": "/models/aircraft/carrier_fighter.glb",
+      "scale": 1.0,
+      "pivots": ["Afterburner_L", "Afterburner_R", "Headlight_Nose"]
+    },
+    {
+      "id": "airliner",
+      "category": "aircraft",
+      "name": "Widebody Commercial Airliner",
+      "path": "/models/aircraft/airliner.glb",
+      "scale": 1.0,
+      "pivots": ["Afterburner_L", "Afterburner_R", "Headlight_Nose"]
+    },
+    {
+      "id": "business_jet",
+      "category": "aircraft",
+      "name": "Private Luxury Business Jet",
+      "path": "/models/aircraft/business_jet.glb",
+      "scale": 1.0,
+      "pivots": ["Afterburner_L", "Afterburner_R", "Headlight_Nose"]
+    },
+    {
+      "id": "stunt_plane",
+      "category": "aircraft",
+      "name": "Aerobatic Stunt Plane",
+      "path": "/models/aircraft/stunt_plane.glb",
+      "scale": 1.0,
+      "pivots": ["Propeller", "Headlight_L"]
+    },
+    {
+      "id": "cargo_turboprop",
+      "category": "aircraft",
+      "name": "Tactical Cargo Turboprop",
+      "path": "/models/aircraft/cargo_turboprop.glb",
+      "scale": 1.0,
+      "pivots": ["Propeller_L", "Propeller_R", "Headlight_Nose"]
+    },
+    {
+      "id": "attack_heli",
+      "category": "aircraft",
+      "name": "Twin-Engine Attack Helicopter",
+      "path": "/models/aircraft/attack_heli.glb",
+      "scale": 1.0,
+      "pivots": ["Rotor_Main", "Rotor_Tail", "Cannon_Barrel", "Headlight_Nose"]
+    },
+    {
+      "id": "main_battle_tank",
+      "category": "military",
+      "name": "Main Battle Tank",
+      "path": "/models/military/main_battle_tank.glb",
+      "scale": 1.0,
+      "pivots": ["Turret", "Cannon_Barrel", "Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R"]
+    },
+    {
+      "id": "military_humvee",
+      "category": "military",
+      "name": "Armored Military Humvee",
+      "path": "/models/military/military_humvee.glb",
+      "scale": 1.0,
+      "pivots": ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Turret", "Cannon_Barrel", "Headlight_L", "Headlight_R", "Taillight_L", "Taillight_R", "SteeringWheel"]
+    },
+    {
+      "id": "powerboat",
+      "category": "boats",
+      "name": "Offshore Racing Powerboat",
+      "path": "/models/boats/powerboat.glb",
+      "scale": 1.0,
+      "pivots": ["Propeller_L", "Propeller_R", "Wake_L", "Wake_R", "Headlight_Bow", "SteeringWheel"]
+    },
+    {
+      "id": "luxury_yacht",
+      "category": "boats",
+      "name": "Coastal Luxury Motor Yacht",
+      "path": "/models/boats/luxury_yacht.glb",
+      "scale": 1.0,
+      "pivots": ["Propeller_L", "Propeller_R", "Wake_L", "Wake_R", "Headlight_Bow", "SteeringWheel"]
+    }
+  ],
+  "characters": [
+    {
+      "archetype": "civilian_casual",
+      "category": "characters",
+      "name": "Civilian Casual",
+      "path": "/models/characters/civilian_casual.glb",
+      "scale": 1.0,
+      "joints": ["Hips", "Spine", "Head", "Arm_L", "Arm_R", "Leg_L", "Leg_R"]
+    },
+    {
+      "archetype": "business_suit",
+      "category": "characters",
+      "name": "Business Executive",
+      "path": "/models/characters/business_suit.glb",
+      "scale": 1.0,
+      "joints": ["Hips", "Spine", "Head", "Arm_L", "Arm_R", "Leg_L", "Leg_R"]
+    },
+    {
+      "archetype": "police_officer",
+      "category": "characters",
+      "name": "SFPD Police Officer",
+      "path": "/models/characters/police_officer.glb",
+      "scale": 1.0,
+      "joints": ["Hips", "Spine", "Head", "Arm_L", "Arm_R", "Leg_L", "Leg_R"]
+    },
+    {
+      "archetype": "military_soldier",
+      "category": "characters",
+      "name": "Tactical Military Soldier",
+      "path": "/models/characters/military_soldier.glb",
+      "scale": 1.0,
+      "joints": ["Hips", "Spine", "Head", "Arm_L", "Arm_R", "Leg_L", "Leg_R"]
+    }
+  ]
+}

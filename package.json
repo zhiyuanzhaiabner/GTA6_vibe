@@ -1,0 +1,22 @@
+{
+  "name": "los-solis-sandbox",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Hyper-realistic web-based 3D open-world free-roam sandbox game built with Three.js, Rapier3D, post-processing, and Web Audio API.",
+  "scripts": {
+    "dev": "vite --port 5173 --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173 --host 127.0.0.1",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.14.0",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.170.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}
