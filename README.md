@@ -1,6 +1,14 @@
-# SAN SOLIS — Open-World 3D Sandbox (Phase 3)
+# SAN SOLIS — GTA 6 Clone
 
-Photorealistic web-based 3D open-world San Francisco-inspired coastal metropolis built with **Vite**, **TypeScript**, **Three.js**, **Rapier3D**, and the **Web Audio API**.
+GTA 6 SF version
+based on San Fransisco bay area
+utilized agents:
+chatGPT astra 6.3
+gemini 4 neon
+gemini 4 carbon
+gemini 4 hydrogen
+Claude Opus 5.5
+Directed over 30 subagents over a course of 2 weeks to build this, also using around 350 dollars of tokens
 
 ---
 
