@@ -12,7 +12,29 @@ Directed over 30 subagents over a course of 2 weeks to build this, also using ar
 
 ---
 
-## Current Capabilities (Phases 1 – 3)
+## Current Capabilities (Phases 1 – 4)
+
+### Phase 4: All 32 Drivable & Flyable Vehicles, Military, Boats & Train Riding
+- **Unified Vehicle Manager & 32-Vehicle Handling Specs (`src/vehicles/vehicleTypes.ts`, `src/vehicles/vehicleManager.ts`)**:
+  - Unified runtime axis normalization (`-Z` forward, `+X` right, `+Y` up) across all 32 Phase 2 procedural and hot-swapped `.glb` vehicles, paired with Rapier3D dynamic rigid bodies, tuned `VEHICLE_SPECS`, and smart `[F1]` spawner placement (`9–18 m` ahead, clearing terrain, water, and huge airframes like the Commercial Airliner).
+  - Spawns 6 iconic parked showcase vehicles on boot (**Apex Hypercar** & **SFPD Interceptor Cruiser** on Market St right by spawn, **Stealth Fighter** & **Commercial Airliner** on the SFO apron, **Main Battle Tank** at Fort Solis, and **Racing Powerboat** off Fisherman's Wharf).
+  - Seamless `E` enter/exit with raycasted side/rear/roof exit placement, non-colliding seated player physics lock, `V` camera cycling (**Chase** with speed-based FOV, turret-following, flight alignment, auto-recenter & collision zoom, **Hood**, and **Orbit**), `L` manual headlights (plus automatic dusk/dawn sync), continuous engine/skid/nitro/siren audio (`SoundEngine.updateContinuous`), `GraphicsPreset`-scaled particle density (`0.35 / 0.65 / 0.9 / 1.0`), and `window.__PHASE4__` inspection hooks.
+  - Fixed-timestep Rapier3D sub-steps capped per graphics preset (`low: 2`, `medium: 3`, `high: 4`, `ultra: 4`) and distant idle vehicle sleeping (`> 260 m`) to stay smooth from Intel HD 6000 through Apple Silicon M4 Max.
+- **20 Ground Vehicles (`src/vehicles/groundPhysics.ts`)**:
+  - Raycast wheel suspension (4-wheel cars, 6-wheel semi-truck, 2-wheel superbike, plus virtual fallback for `.glb`s) with weight transfer, anti-roll bars, speed-sensitive steering, wheel spin/steer & steering-wheel rotation, pulsed **ABS** braking, `Space` handbrake drifting with counter-steer assist, `Shift` nitro boost with exhaust flames, gyro-stabilized leaning for the superbike, and high-torque hill climbing for the Historic SF Cable Car.
+  - Pooled skid marks and tire smoke, non-destructive crash deformation & sparks (without mutating `SharedAssetCache`), high-speed destructible prop knockdown, working headlights/brake lights, and `H`/`Q` alternating wig-wag sirens on `police_cruiser`, `swat_van`, `fire_truck`, and `ambulance`.
+- **Military Vehicles (`src/vehicles/militaryPhysics.ts`)**:
+  - **Main Battle Tank**: 6-point tracked suspension, differential skid-steering, prop & civilian-car crushing on contact, mouse-aimed 360° turret & elevating barrel, and a `Left Click` 120 mm HE main cannon with recoil, tracer, blast shockwave, and scorch decal.
+  - **Armored Military Humvee**: High-torque 4×4 raycast suspension, ABS/drift/nitro, and a mouse-aimed 360° roof `.50 cal` MG turret (`Left Click`).
+- **8 Aircraft & Rotorcraft (`src/vehicles/aircraftPhysics.ts`)**:
+  - Fixed-wing aerodynamics with per-aircraft liftoff speeds, pitch/bank-separated lift, velocity-to-nose alignment, runway drag/braking, and afterburner boost (supersonic **Stealth Fighter** up to ~680+ km/h, **Carrier Strike Fighter**, **Commercial Airliner**, **Luxury Business Jet**, **Aerobatic Stunt Plane**, and **Cargo Turboprop**).
+  - Collective/cyclic rotorcraft flight with hover-assist and self-leveling for the **Attack Helicopter**, plus smooth `H` **VTOL Jump Jet** hover ↔ forward-jet transitions with thrust-vectoring nozzles.
+  - `G` retractable landing gear when airborne (`altitudeM > 4`, leaving `G` free for sticky detonation / God Mode otherwise), spinning propellers/rotors, flickering afterburner flames, wingtip contrails, and airborne weapons (36-slot pooled missiles/rockets and nose/chin autocannons on `LMB`/`RMB`).
+- **2 Watercraft (`src/vehicles/boatPhysics.ts`)**:
+  - **Racing Powerboat** & **Luxury Motor Yacht** with 6-point Archimedes buoyancy sampled against the live GLSL ocean waves, planing pitch, rudder yaw & bow-thruster low-speed turning, inward banking on turns, counter-rotating propellers, powerboat boost, and pooled whitewater wake/bow spray.
+- **Rideable Looping Train & Vehicle Telemetry HUD (`src/world/railwaySystem.ts`, `src/ui/phase1Hud.ts`, `src/style.css`)**:
+  - Proximity `E` boarding/dismounting (via car-local OBB detection) alongside `T` instant teleport-to-train riding, with `V` toggling between **Roof** and **Interior** passenger window views and safe side-ray dismounts.
+  - Lower-center `Press [E] to ...` interact prompt pill, bottom-right GTA-style vehicle telemetry cluster (digital `KM/H`, gear badge, `RPM` / `NOS`·`AB` / `HULL` bars, camera tag, and conditional `SIREN`, `VTOL`, `GEAR UP/DN`, `ALT`, `THR`, `ABS`, `DRIFT`, `ARMED` chips), and a dynamic bottom controls bar tailored to on-foot, ground, aircraft, military, boat, train, and fly-cam modes.
 
 ### Phase 3: Third-Person Controller, God Mode & Full 8-Weapon Arsenal
 - **Articulated Third-Person Character Controller (`src/player/playerController.ts`)**:
@@ -68,12 +90,23 @@ npm run build
 ```
 
 ### Controls
-- `WASD` / Arrow keys — Move (or Fly in Free-Roam Fly-Cam mode)
+**On Foot / General**
+- `WASD` — Move (or Fly in Free-Roam Fly-Cam mode)
 - `Shift` — Sprint (or Turbo Fly) · `Space` — Jump / Super-Jump (or Recover from Ragdoll)
+- `E` — Enter nearest vehicle or board/dismount the looping train (Up in Fly-Cam)
 - `Mouse` (Pointer Lock) — Orbit camera & aim
-- `Left Click` — Fire active weapon
-- `Right Click` — Aim / Sniper Scope / Detonate Sticky Bombs
+- `Left Click` — Fire active weapon · `Right Click` — Aim / Sniper Scope / Detonate Sticky Bombs
 - `Tab` (Hold) — Open 8-Weapon Radial Wheel · `Scroll` — Cycle weapons
 - `G` — Detonate Sticky Bombs (when equipped & placed) or Toggle God Mode
-- `R` — Trigger Ragdoll test · `T` — Ride looping metro/freight train
+- `R` — Trigger Ragdoll test · `T` — Instant teleport to/from the looping train
 - `F1` — Toggle Sandbox, God Mode, 32-Vehicle Spawner, Graphics Presets & Environment panel
+
+**Vehicles, Aircraft, Boats & Train**
+- `W` / `S` — Throttle / Brake & Reverse (or Fixed-Wing Throttle / Heli & VTOL Collective Lift)
+- `A` / `D` — Steer (or Aircraft Rudder / Helicopter Tail-Rotor Yaw)
+- `Arrow Keys` / `Mouse` — Aircraft Pitch & Roll · `Mouse` — Aim Tank & Humvee 360° Turret (or Orbit Chase Cam)
+- `Space` — Handbrake Drift / Brake · `Shift` — Nitro / Afterburner / Boat Boost
+- `Left Click` / `Right Click` — Vehicle Weapons (Tank HE Cannon, Humvee MG, Fighter Autocannon/Missiles, VTOL & Heli Rockets/Cannon)
+- `H` — Toggle VTOL hover (Jump Jet) or Emergency Siren (`H` / `Q` on emergency ground vehicles)
+- `G` — Retract / Extend Landing Gear (when airborne in aircraft above 4 m)
+- `L` — Toggle Headlights · `V` — Cycle Vehicle Camera (`Chase` / `Hood` / `Orbit`) or Train View (`Roof` / `Interior`) · `E` — Exit Vehicle / Train
