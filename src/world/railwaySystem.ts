@@ -9,6 +9,7 @@ interface TrainCar {
   mesh: THREE.Group;
   body: RAPIER.RigidBody;
   length: number;
+  width: number;
   offsetBehindLead: number;
   role: 'locomotive' | 'passenger' | 'flatbed' | 'freight';
   roofYOffset: number; // height from car center to walkable roof/deck
@@ -48,8 +49,8 @@ export class RailwaySystem {
   public cars: TrainCar[] = [];
   public crossings: GradeCrossing[] = [];
 
-  public trainDistance = 88; // start gliding through Solis Central Station & crossings
-  public trainSpeed = 18.5; // m/s
+  public trainDistance = 660; // start gliding into Solis Central Station & crossings
+  public trainSpeed = 24.0; // m/s
   private headSpotLight: THREE.SpotLight | null = null;
   private strobeMesh: THREE.Mesh | null = null;
   private elapsed = 0;
@@ -68,6 +69,8 @@ export class RailwaySystem {
   private tmpRight = new THREE.Vector3();
   private tmpPrevPos = new THREE.Vector3();
   private tmpNextPos = new THREE.Vector3();
+  private tmpLocal = new THREE.Vector3();
+  private tmpInvQuat = new THREE.Quaternion();
 
   constructor(
     private scene: THREE.Scene,
@@ -87,53 +90,61 @@ export class RailwaySystem {
   }
 
   /**
-   * Closed hybrid railway loop (~3200m) circling all 4 sides of the 4-5x expanded SF Peninsula:
-   *  - South leg (Z = 406, ground level y = 0.08): passes San Solis Central Station & Port/SFO crossings
-   *  - East leg (X = 408, elevated y = 6.8m): scenic elevated Embarcadero Bayfront viaduct + station
-   *  - North leg (Z = -402, ground level y = 0.08): runs along North Bay waterfront under Golden Gate approach
-   *  - West leg (X = -400, elevated y = 6.8m): scenic Ocean Beach coastal viaduct!
+   * Closed 2x hybrid railway loop (~6400m) circling all 4 sides of the 2x SF Peninsula:
+   *  - South leg (Z = 798, ground level y = 0.08): passes San Solis Central Station & Port/SFO crossings
+   *  - East leg (X = 798, elevated y = 7.6m): scenic elevated Embarcadero Bayfront viaduct + station
+   *  - North leg (Z = -796, dipping to -860 under Golden Gate Bridge approach at y=0.45m for 6m+ clearance)
+   *  - West leg (X = -812, elevated y = 9.2m): scenic Ocean Beach coastal viaduct clearing pier!
    */
   private buildLoopCurve(): void {
     const g = 0.08;
-    const e = 6.8;
+    const e = 7.6;
+    const wElev = 9.2;
     const pts: THREE.Vector3[] = [
       // South straight (going east +X)
-      new THREE.Vector3(-340, g, 406),
-      new THREE.Vector3(-220, g, 406),
-      new THREE.Vector3(0, g, 406), // San Solis Central Station
-      new THREE.Vector3(180, g, 406),
-      new THREE.Vector3(340, g, 406),
+      new THREE.Vector3(-680, g, 798),
+      new THREE.Vector3(-420, g, 798),
+      new THREE.Vector3(-160, g, 798),
+      new THREE.Vector3(0, g, 798), // San Solis Central Station
+      new THREE.Vector3(160, g, 798),
+      new THREE.Vector3(420, g, 798),
+      new THREE.Vector3(680, g, 798),
       // SE curve climbing onto elevated Embarcadero viaduct
-      new THREE.Vector3(394, g + 2.8, 396),
-      new THREE.Vector3(408, e, 340),
-      // East elevated straight (going north -Z along Embarcadero)
-      new THREE.Vector3(408, e, 160),
-      new THREE.Vector3(408, e, 0), // Embarcadero Elevated Station
-      new THREE.Vector3(408, e, -180),
-      new THREE.Vector3(408, e, -340),
+      new THREE.Vector3(768, g + 3.6, 782),
+      new THREE.Vector3(798, e, 700),
+      // East elevated straight (going north -Z along Embarcadero, between boulevard & coastal highway)
+      new THREE.Vector3(798, e, 384),
+      new THREE.Vector3(798, e, 0), // Embarcadero Elevated Station
+      new THREE.Vector3(798, e, -384),
+      new THREE.Vector3(798, e, -690),
       // NE curve descending to North Bay waterfront
-      new THREE.Vector3(394, g + 2.8, -394),
-      new THREE.Vector3(330, g, -402),
-      // North straight (going west -X under Golden Gate Bridge south approach)
-      new THREE.Vector3(160, g, -402),
-      new THREE.Vector3(0, g, -402),
-      new THREE.Vector3(-160, g, -402),
-      new THREE.Vector3(-330, g, -402),
+      new THREE.Vector3(768, g + 3.6, -776),
+      new THREE.Vector3(680, g, -796),
+      // North straight (going west -X, sweeping out to Z=-860 under Golden Gate Bridge south ramp)
+      new THREE.Vector3(420, g, -796),
+      new THREE.Vector3(190, g, -798),
+      new THREE.Vector3(90, 0.45, -844),
+      new THREE.Vector3(0, 0.45, -860),
+      new THREE.Vector3(-90, 0.45, -844),
+      new THREE.Vector3(-190, g, -798),
+      new THREE.Vector3(-420, g, -796),
+      new THREE.Vector3(-680, g, -796),
       // NW curve climbing onto Ocean Beach elevated viaduct
-      new THREE.Vector3(-388, g + 2.8, -392),
-      new THREE.Vector3(-400, e, -330),
-      // West elevated straight (going south +Z along Ocean Beach)
-      new THREE.Vector3(-400, e, -120),
-      new THREE.Vector3(-400, e, 120),
-      new THREE.Vector3(-400, e, 330),
+      new THREE.Vector3(-778, g + 4.2, -778),
+      new THREE.Vector3(-812, wElev, -680),
+      // West elevated straight (going south +Z along Ocean Beach west of boardwalk)
+      new THREE.Vector3(-812, wElev, -320),
+      new THREE.Vector3(-812, wElev, 0),
+      new THREE.Vector3(-812, wElev, 340),
+      new THREE.Vector3(-812, wElev, 680),
       // SW ramp descending back to ground level
-      new THREE.Vector3(-388, g + 2.8, 394),
+      new THREE.Vector3(-778, g + 4.2, 780),
     ];
 
     this.curve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.25);
 
     // Build uniform arc-length lookup table
-    const count = 1400;
+    const count = 2200;
     let accum = 0;
     let prev = this.curve.getPointAt(0);
     for (let i = 0; i <= count; i++) {
@@ -164,22 +175,22 @@ export class RailwaySystem {
   }
 
   private buildTrackGeometry(): void {
-    const segCount = Math.floor(this.totalLength / 4.2);
+    const segCount = Math.floor(this.totalLength / 6.4);
     const step = this.totalLength / segCount;
 
-    const ballastGeo = new THREE.BoxGeometry(3.6, 0.36, step + 0.12);
+    const ballastGeo = new THREE.BoxGeometry(3.6, 0.36, step + 0.16);
     const ballastMat = new THREE.MeshStandardMaterial({ color: 0x4b4a48, roughness: 0.96 });
-    const railGeo = new THREE.BoxGeometry(0.14, 0.18, step + 0.08);
+    const railGeo = new THREE.BoxGeometry(0.14, 0.18, step + 0.1);
     const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.32 });
     const tieGeo = new THREE.BoxGeometry(2.45, 0.14, 0.28);
     const tieMat = new THREE.MeshStandardMaterial({ color: 0x5c4632, roughness: 0.92 });
-    const girderGeo = new THREE.BoxGeometry(4.4, 0.95, step + 0.2);
+    const girderGeo = new THREE.BoxGeometry(4.4, 0.95, step + 0.24);
     const concreteMat = new THREE.MeshStandardMaterial({ map: this.textures.concreteMap, roughness: 0.86, color: 0x8f9499 });
 
     const ballastInst = new THREE.InstancedMesh(ballastGeo, ballastMat, segCount);
     ballastInst.receiveShadow = true;
     const railInst = new THREE.InstancedMesh(railGeo, railMat, segCount * 2);
-    const tieStep = 1.65;
+    const tieStep = 2.15;
     const tieCount = Math.floor(this.totalLength / tieStep);
     const tieInst = new THREE.InstancedMesh(tieGeo, tieMat, tieCount);
 
@@ -214,19 +225,20 @@ export class RailwaySystem {
         railInst.setMatrixAt(i * 2 + (side === -1 ? 0 : 1), dummy.matrix);
       }
 
-      // Elevated viaduct concrete box girder & supporting piers when track is above ground
-      if (p.y > 0.65) {
+      // Elevated viaduct concrete box girder & supporting piers (also under North bay cove detour)
+      const overWaterCove = p.z < -810;
+      if (p.y > 0.65 || overWaterCove) {
         dummy.position.copy(p);
         dummy.position.y -= 0.52;
         dummy.updateMatrix();
         girderMatrices.push(dummy.matrix.clone());
 
-        if (s - lastPierDist >= 22 && p.y > 1.8 && Math.abs(p.z) > 10) {
+        if (s - lastPierDist >= 28 && (p.y > 1.8 || overWaterCove) && Math.abs(p.z) > 10) {
           lastPierDist = s;
           pierPositions.push(p.clone());
         }
 
-        // Static physics box under elevated segments (every 2nd seg merged length for low collider count)
+        // Static physics box under elevated/over-water segments (merged every 2nd seg for low collider count)
         if (i % 2 === 0) {
           this.physics.addStaticBox(
             p.x,
@@ -271,13 +283,15 @@ export class RailwaySystem {
     }
 
     if (pierPositions.length > 0) {
-      const pierGeo = new THREE.CylinderGeometry(0.68, 0.85, 1.0, 10);
+      const pierGeo = new THREE.CylinderGeometry(0.72, 0.9, 1.0, 10);
       const pInst = new THREE.InstancedMesh(pierGeo, concreteMat, pierPositions.length);
       pierPositions.forEach((pos, i) => {
-        const h = pos.y - 0.8;
-        dummy.position.set(pos.x, h * 0.5, pos.z);
+        const footY = pos.z < -810 || pos.x < -804 ? -3.5 : 0;
+        const topY = pos.y - 0.8;
+        const h = Math.max(0.8, topY - footY);
+        dummy.position.set(pos.x, footY + h * 0.5, pos.z);
         dummy.rotation.set(0, 0, 0);
-        dummy.scale.set(1, Math.max(0.5, h), 1);
+        dummy.scale.set(1, h, 1);
         dummy.updateMatrix();
         pInst.setMatrixAt(i, dummy.matrix);
       });
@@ -288,8 +302,8 @@ export class RailwaySystem {
   }
 
   /**
-   * 1. Solis Central Station (X = -32, Z = 139.5) — grand vaulted glass-and-steel station with twin platforms
-   * 2. Oceanfront Elevated Metro Station (X = -139, Z = 32, y = 6.2m)
+   * 1. Solis Central Station (X = 0, Z = 798) — grand vaulted glass-and-steel station with twin platforms
+   * 2. Embarcadero Elevated Metro Station (X = 798, Z = 0, y = 7.6m)
    */
   private buildStations(): void {
     const concreteMat = new THREE.MeshStandardMaterial({ map: this.textures.concreteMap, roughness: 0.82, color: 0xb8bcc2 });
@@ -304,14 +318,14 @@ export class RailwaySystem {
       side: THREE.DoubleSide,
     });
 
-    // --- San Solis Central Station ---
+    // --- San Solis Central Station (2x South Leg: X = 0, Z = 798) ---
     const sx = 0;
-    const sz = 406;
-    const len = 56;
+    const sz = 798;
+    const len = 72;
     const platH = 1.05;
-    const platD = 4.6;
+    const platD = 5.0;
 
-    // North & South boarding platforms (leave 4.6m center gap for the train!)
+    // North & South boarding platforms (leave 4.7m center gap for the train!)
     for (const side of [-1, 1]) {
       const pz = sz + side * (2.35 + platD * 0.5);
       const plat = new THREE.Mesh(new THREE.BoxGeometry(len, platH, platD), concreteMat);
@@ -336,35 +350,35 @@ export class RailwaySystem {
 
       // Gentle pedestrian access ramps at both ends
       for (const ex of [-1, 1]) {
-        const ramp = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.25, platD - 0.6), concreteMat);
-        ramp.position.set(sx + ex * (len * 0.5 + 2.5), platH * 0.45, pz);
+        const ramp = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.25, platD - 0.6), concreteMat);
+        ramp.position.set(sx + ex * (len * 0.5 + 2.8), platH * 0.45, pz);
         ramp.rotation.z = -ex * 0.19;
         this.scene.add(ramp);
       }
 
       // Steel support columns along platform back
-      for (let cx = sx - 20; cx <= sx + 20; cx += 10) {
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 8.2, 8), steelMat);
-        col.position.set(cx, platH + 4.1, pz + side * 1.4);
+      for (let cx = sx - 30; cx <= sx + 30; cx += 12) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 8.6, 8), steelMat);
+        col.position.set(cx, platH + 4.3, pz + side * 1.5);
         col.castShadow = true;
         this.scene.add(col);
       }
     }
 
     // Sweeping arched glass-and-steel train shed canopy spanning both platforms
-    const archGeo = new THREE.CylinderGeometry(7.8, 7.8, len + 2, 18, 1, true, 0, Math.PI);
+    const archGeo = new THREE.CylinderGeometry(8.2, 8.2, len + 2, 18, 1, true, 0, Math.PI);
     archGeo.rotateZ(Math.PI * 0.5);
-    archGeo.scale(1, 0.56, 1.0);
+    archGeo.scale(1, 0.58, 1.0);
     const canopy = new THREE.Mesh(archGeo, glassMat);
-    canopy.position.set(sx, 8.6, sz);
+    canopy.position.set(sx, 8.8, sz);
     this.scene.add(canopy);
 
     // Steel structural arch ribs
-    for (let rx = sx - 20; rx <= sx + 20; rx += 10) {
-      const rib = new THREE.Mesh(new THREE.TorusGeometry(7.8, 0.22, 8, 22, Math.PI), steelMat);
-      rib.position.set(rx, 8.6, sz);
+    for (let rx = sx - 30; rx <= sx + 30; rx += 12) {
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(8.2, 0.24, 8, 22, Math.PI), steelMat);
+      rib.position.set(rx, 8.8, sz);
       rib.rotation.y = Math.PI * 0.5;
-      rib.scale.set(1, 0.56, 1);
+      rib.scale.set(1, 0.58, 1);
       this.scene.add(rib);
     }
 
@@ -373,36 +387,41 @@ export class RailwaySystem {
       new THREE.BoxGeometry(len - 4, 0.24, 0.65),
       new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.0, 1.65) })
     );
-    lightStrip.position.set(sx, 11.4, sz);
+    lightStrip.position.set(sx, 11.8, sz);
     this.scene.add(lightStrip);
 
     // Glowing "SOLIS CENTRAL" station marquee banners on north & south facades
     const bannerTex = this.textures.makeBannerTexture('SOLIS CENTRAL', '#0f172a', '#ffffff', '#38bdf8');
     const bannerMat = new THREE.MeshBasicMaterial({ map: bannerTex });
     for (const side of [-1, 1]) {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(20, 3.2, 0.35), bannerMat);
-      b.position.set(sx, 9.6, sz + side * 7.6);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(24, 3.4, 0.35), bannerMat);
+      b.position.set(sx, 9.9, sz + side * 8.0);
       this.scene.add(b);
     }
 
-    // --- Embarcadero Elevated Metro Station (X = 408, Z = 0, y = 6.8m) ---
-    const ox = 408;
+    // --- Embarcadero Elevated Metro Station (X = 798, Z = 0, y = 7.6m) ---
+    const ox = 798;
     const oz = 0;
-    const oy = 6.8;
-    const oPlat = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.9, 36), concreteMat);
-    oPlat.position.set(ox - 3.9, oy + 0.5, oz);
+    const oy = 7.6;
+    const oPlat = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.9, 44), concreteMat);
+    oPlat.position.set(ox - 4.0, oy + 0.5, oz);
     oPlat.castShadow = true;
     this.scene.add(oPlat);
-    const oCanopy = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.24, 34), steelMat);
-    oCanopy.position.set(ox - 3.9, oy + 4.4, oz);
+    const oCanopy = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.26, 42), steelMat);
+    oCanopy.position.set(ox - 4.0, oy + 4.5, oz);
     this.scene.add(oCanopy);
+    for (const szOff of [-16, 0, 16]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 4.0, 8), steelMat);
+      post.position.set(ox - 4.8, oy + 2.5, oz + szOff);
+      this.scene.add(post);
+    }
     this.physics.addStaticBox(
-      ox - 3.9,
+      ox - 4.0,
       oy + 0.5,
       oz,
-      1.9,
+      2.0,
       0.45,
-      18,
+      22,
       { kind: 'ground', id: 'station_embarcadero_platform', material: 'concrete' },
       0.95,
       this.worldMask
@@ -410,7 +429,7 @@ export class RailwaySystem {
   }
 
   /**
-   * 4 Animated railroad grade crossings with flashing alternating red lights,
+   * 7 Animated railroad grade crossings aligned with 2x avenues, featuring flashing alternating red lights,
    * motorized striped barrier arms, and St. Andrew's crossbucks.
    */
   private buildGradeCrossings(): void {
@@ -420,10 +439,13 @@ export class RailwaySystem {
     const darkMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4 });
 
     const specs: { x: number; z: number; rotY: number }[] = [
-      { x: -288, z: 406, rotY: 0 }, // SFO Airport Causeway
-      { x: 288, z: 406, rotY: 0 }, // SE Port Access Blvd
-      { x: 384, z: 406, rotY: 0 }, // Embarcadero South
-      { x: 0, z: -402, rotY: 0 }, // North Bay Waterfront
+      { x: -504, z: 798, rotY: 0 }, // SFO Airport West Causeway
+      { x: -248, z: 798, rotY: 0 }, // South Van Ness Ave
+      { x: 252, z: 798, rotY: 0 }, // Mission South Blvd
+      { x: 512, z: 798, rotY: 0 }, // SE Port Main Access
+      { x: 640, z: 798, rotY: 0 }, // Embarcadero South Yard
+      { x: -376, z: -796, rotY: 0 }, // Presidio Waterfront
+      { x: 384, z: -796, rotY: 0 }, // North Beach Waterfront
     ];
 
     for (const sp of specs) {
@@ -444,7 +466,7 @@ export class RailwaySystem {
 
       for (const side of [-1, 1]) {
         const postG = new THREE.Group();
-        postG.position.set(side * 6.8, 0, side * 3.4);
+        postG.position.set(side * 9.2, 0, side * 3.8);
         if (side === 1) postG.rotation.y = Math.PI;
 
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 4.2, 8), poleMat);
@@ -475,7 +497,7 @@ export class RailwaySystem {
         const pivot = new THREE.Group();
         pivot.position.set(0, 1.35, 0.18);
         const segs = 6;
-        const armLen = 6.2;
+        const armLen = 8.4;
         for (let i = 0; i < segs; i++) {
           const seg = new THREE.Mesh(
             new THREE.BoxGeometry(0.14, armLen / segs, 0.09),
@@ -634,6 +656,7 @@ export class RailwaySystem {
         mesh: g,
         body: rb,
         length: sp.length,
+        width: sp.width,
         offsetBehindLead: offset,
         role: sp.role,
         roofYOffset: halfH,
@@ -644,11 +667,11 @@ export class RailwaySystem {
   }
 
   private syncTrainTransforms(dt: number): void {
-    // Gently ease speed near Solis Central Station (X ≈ -32, Z ≈ 139.5) while staying continuously moving
+    // Gently ease speed near Solis Central Station (X = 0, Z = 798) while staying continuously moving
     const lead = this.cars[0];
     if (lead && dt > 0) {
-      const nearStation = Math.hypot(lead.currentPos.x + 32, lead.currentPos.z - 139.5) < 34;
-      const targetSpd = nearStation ? 11.5 : 19.5;
+      const nearStation = Math.hypot(lead.currentPos.x - 0, lead.currentPos.z - 798) < 48;
+      const targetSpd = nearStation ? 12.5 : 24.5;
       this.trainSpeed = THREE.MathUtils.lerp(this.trainSpeed, targetSpd, Math.min(1, dt * 1.6));
       this.trainDistance = (this.trainDistance + this.trainSpeed * dt) % this.totalLength;
     }
@@ -705,7 +728,7 @@ export class RailwaySystem {
         const d = car.currentPos.distanceTo(cr.pos);
         if (d < minDist) minDist = d;
       }
-      cr.active = minDist < 68;
+      cr.active = minDist < 88;
       const targetAngle = cr.active ? Math.PI * 0.48 : 0;
       cr.armAngle = THREE.MathUtils.lerp(cr.armAngle, targetAngle, Math.min(1, dt * 3.8));
       for (const arm of cr.arms) {
@@ -733,14 +756,67 @@ export class RailwaySystem {
   }
 
   /**
-   * Returns an elevated viewpoint on top of the open flatbed / locomotive so the camera or player can ride the train.
+   * Returns a ride viewpoint either on top of the selected car ('roof') or from
+   * a passenger car window seat looking out across the city ('interior').
    */
-  public getRidePose(carIndex = 0): { pos: THREE.Vector3; lookAt: THREE.Vector3 } {
-    const car = this.cars[Math.min(this.cars.length - 1, Math.max(0, carIndex))];
+  public getRidePose(
+    carIndex = 0,
+    view: 'roof' | 'interior' = 'roof'
+  ): { pos: THREE.Vector3; lookAt: THREE.Vector3 } {
+    if (this.cars.length === 0) {
+      return { pos: new THREE.Vector3(), lookAt: new THREE.Vector3(0, 0, -1) };
+    }
+    const idx = Math.min(this.cars.length - 1, Math.max(0, carIndex));
+    const baseCar = this.cars[idx];
+    const car =
+      view === 'interior' && baseCar.role !== 'passenger'
+        ? (this.cars.find((c) => c.role === 'passenger') ?? baseCar)
+        : baseCar;
     const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(car.currentQuat).normalize();
+    if (view === 'interior') {
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(car.currentQuat).normalize();
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(car.currentQuat).normalize();
+      // Positioned cleanly at the outer passenger window sill (clear of the lit window pane & station platforms)
+      const pos = car.currentPos
+        .clone()
+        .addScaledVector(right, car.width * 0.5 + 0.24)
+        .addScaledVector(up, 0.72)
+        .addScaledVector(fwd, 1.4);
+      const lookAt = pos
+        .clone()
+        .addScaledVector(fwd, 28)
+        .addScaledVector(right, 14)
+        .addScaledVector(up, -0.45);
+      return { pos, lookAt };
+    }
     const pos = car.currentPos.clone().add(new THREE.Vector3(0, car.roofYOffset + 1.85, 0));
     const lookAt = pos.clone().addScaledVector(fwd, 38).add(new THREE.Vector3(0, -1.2, 0));
     return { pos, lookAt };
+  }
+
+  /**
+   * Returns the index of the nearest train car whose hull OBB lies within maxDist meters of pos, or -1.
+   */
+  public findNearestCar(pos: THREE.Vector3, maxDist = 6.5): number {
+    let bestIdx = -1;
+    let bestDistSq = maxDist * maxDist;
+    for (let i = 0; i < this.cars.length; i++) {
+      const car = this.cars[i];
+      this.tmpInvQuat.copy(car.currentQuat).invert();
+      this.tmpLocal.copy(pos).sub(car.currentPos).applyQuaternion(this.tmpInvQuat);
+      const hx = car.width * 0.5;
+      const hy = car.roofYOffset;
+      const hz = car.length * 0.5;
+      const dx = Math.max(0, Math.abs(this.tmpLocal.x) - hx);
+      const dy = Math.max(0, Math.abs(this.tmpLocal.y) - hy);
+      const dz = Math.max(0, Math.abs(this.tmpLocal.z) - hz);
+      const dSq = dx * dx + dy * dy + dz * dz;
+      if (dSq <= bestDistSq) {
+        bestDistSq = dSq;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
   }
 
   public getStats(): {

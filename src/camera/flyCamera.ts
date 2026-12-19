@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { WORLD } from '../core/config';
 import type { InputManager } from '../core/input';
 
 export interface CameraPreset {
@@ -10,82 +11,100 @@ export interface CameraPreset {
 
 export const CAMERA_PRESETS: CameraPreset[] = [
   {
+    id: 'financial',
+    label: 'Financial District & Banks',
+    pos: [52, 138, 290],
+    lookAt: [330, 82, -90],
+  },
+  {
     id: 'market',
     label: 'Market St Storefronts',
-    pos: [52, 7.5, 6],
-    lookAt: [195, 22, 0],
+    pos: [58, 7.5, 16],
+    lookAt: [260, 22, 0],
+  },
+  {
+    id: 'chinatown',
+    label: 'Chinatown Walk-In Strip',
+    pos: [6, 14, -262],
+    lookAt: [120, 14, -440],
   },
   {
     id: 'goldengate',
     label: 'Golden Gate Bridge',
-    pos: [-168, 92, -412],
-    lookAt: [0, 56, -720],
+    pos: [-285, 145, WORLD.BRIDGE_SOUTH_Z + 110],
+    lookAt: [0, 74, (WORLD.BRIDGE_SOUTH_Z + WORLD.BRIDGE_NORTH_Z) * 0.5],
   },
   {
-    id: 'financial',
-    label: 'Financial District',
-    pos: [22, 118, 225],
-    lookAt: [210, 74, -18],
+    id: 'military',
+    label: 'Fort Solis Air Base',
+    pos: [WORLD.MILITARY_MIN_X + 60, 128, WORLD.MILITARY_MAX_Z + 80],
+    lookAt: [
+      (WORLD.MILITARY_MIN_X + WORLD.MILITARY_MAX_X) * 0.5,
+      WORLD.MILITARY_BASE_Y + 6,
+      (WORLD.MILITARY_MIN_Z + WORLD.MILITARY_MAX_Z) * 0.5,
+    ],
   },
   {
-    id: 'chinatown',
-    label: 'Chinatown & Alleys',
-    pos: [0, 14, -92],
-    lookAt: [48, 12, -210],
-  },
-  {
-    id: 'victorian',
-    label: 'Painted Ladies & Lombard',
-    pos: [-144, 38, -148],
-    lookAt: [-144, 24, -245],
-  },
-  {
-    id: 'wharf',
-    label: "Fisherman's Wharf",
-    pos: [525, 36, -155],
-    lookAt: [380, 12, -110],
-  },
-  {
-    id: 'mission',
-    label: 'Mission & SoMa Murals',
-    pos: [-18, 22, 228],
-    lookAt: [120, 18, 255],
-  },
-  {
-    id: 'park',
-    label: 'Golden Gate Park',
-    pos: [-290, 26, 138],
-    lookAt: [-240, 8, 48],
+    id: 'countryside',
+    label: 'Marin & Wine Country',
+    pos: [-360, 165, WORLD.COUNTRYSIDE_MAX_Z + 180],
+    lookAt: [0, 48, (WORLD.COUNTRYSIDE_MIN_Z + WORLD.COUNTRYSIDE_MAX_Z) * 0.5],
   },
   {
     id: 'airport',
     label: 'SFO Intl Airport',
-    pos: [-360, 96, 510],
-    lookAt: [-740, 18, 860],
+    pos: [WORLD.AIRPORT_MAX_X + 160, 145, WORLD.AIRPORT_MIN_Z - 140],
+    lookAt: [
+      (WORLD.AIRPORT_MIN_X + WORLD.AIRPORT_MAX_X) * 0.5,
+      18,
+      (WORLD.AIRPORT_MIN_Z + WORLD.AIRPORT_MAX_Z) * 0.5,
+    ],
   },
   {
     id: 'port',
-    label: 'Shipping Port',
-    pos: [215, 86, 865],
-    lookAt: [560, 18, 635],
+    label: 'Container Port',
+    pos: [WORLD.PORT_MIN_X - 110, 125, WORLD.PORT_MAX_Z + 80],
+    lookAt: [
+      (WORLD.PORT_MIN_X + WORLD.PORT_MAX_X) * 0.5,
+      18,
+      (WORLD.PORT_MIN_Z + WORLD.PORT_MAX_Z) * 0.5,
+    ],
   },
   {
-    id: 'military',
-    label: 'Marin Military Bluffs',
-    pos: [-180, 108, -895],
-    lookAt: [55, 34, -1165],
+    id: 'victorian',
+    label: 'Painted Ladies / Lombard',
+    pos: [-188, 72, -310],
+    lookAt: [-188, 34, -445],
+  },
+  {
+    id: 'wharf',
+    label: "Fisherman's Wharf",
+    pos: [890, 46, -240],
+    lookAt: [690, 14, -180],
+  },
+  {
+    id: 'mission',
+    label: 'Mission & SoMa Murals',
+    pos: [-20, 28, 360],
+    lookAt: [210, 20, 440],
+  },
+  {
+    id: 'park',
+    label: 'Golden Gate Park',
+    pos: [-580, 36, 160],
+    lookAt: [-520, 10, 0],
   },
   {
     id: 'station',
     label: 'Central Station',
-    pos: [-58, 16, 438],
-    lookAt: [8, 6, 406],
+    pos: [-96, 22, 855],
+    lookAt: [0, 8, 798],
   },
   {
     id: 'beach',
     label: 'Ocean Beach & Pier',
-    pos: [-520, 34, 118],
-    lookAt: [-465, 16, -48],
+    pos: [WORLD.BEACH_WATERLINE_X - 90, 42, 180],
+    lookAt: [WORLD.BEACH_BOARDWALK_X, 16, -60],
   },
 ];
 
@@ -154,12 +173,12 @@ export class FlyCamera {
 
   public update(dt: number, input: InputManager): void {
     if (this.orbitDemo) {
-      this.orbitAngle += dt * 0.045;
-      const r = 340;
-      const ox = 20 + Math.cos(this.orbitAngle + 2.1) * r;
-      const oz = -160 + Math.sin(this.orbitAngle + 2.1) * r;
-      const oy = 115 + Math.sin(this.orbitAngle * 1.4) * 14;
-      this.setLookAt(new THREE.Vector3(ox, oy, oz), new THREE.Vector3(60, 42, -180));
+      this.orbitAngle += dt * 0.042;
+      const r = 580;
+      const ox = 80 + Math.cos(this.orbitAngle + 2.1) * r;
+      const oz = -240 + Math.sin(this.orbitAngle + 2.1) * r;
+      const oy = 175 + Math.sin(this.orbitAngle * 1.4) * 22;
+      this.setLookAt(new THREE.Vector3(ox, oy, oz), new THREE.Vector3(140, 62, -260));
       return;
     }
 
@@ -233,9 +252,9 @@ export class FlyCamera {
       this.camera.position.y = 1.1;
       if (this.velocity.y < 0) this.velocity.y = 0;
     }
-    this.camera.position.x = THREE.MathUtils.clamp(this.camera.position.x, -1420, 1420);
-    this.camera.position.z = THREE.MathUtils.clamp(this.camera.position.z, -1580, 1320);
-    this.camera.position.y = THREE.MathUtils.clamp(this.camera.position.y, 1.1, 680);
+    this.camera.position.x = THREE.MathUtils.clamp(this.camera.position.x, WORLD.COUNTRYSIDE_MIN_X - 400, WORLD.COUNTRYSIDE_MAX_X + 400);
+    this.camera.position.z = THREE.MathUtils.clamp(this.camera.position.z, WORLD.COUNTRYSIDE_MIN_Z - 300, WORLD.AIRPORT_MAX_Z + 400);
+    this.camera.position.y = THREE.MathUtils.clamp(this.camera.position.y, 1.1, 1200);
 
     this.currentSpeed = this.velocity.length();
   }

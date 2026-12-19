@@ -30,6 +30,7 @@ export class WeatherSystem {
   private readonly boxHeight = 36;
 
   private lastBakedWetness = -1;
+  private lastNightFactor = 0;
   private lightningTimer = 7;
   private autoWeatherTimer = 95;
   private cycleIdx = 0;
@@ -79,7 +80,7 @@ export class WeatherSystem {
     env.rainIntensity = t.rain;
     env.cloudCover = t.cloud;
     env.wetness = t.wetTarget;
-    this.syncWetMaterials(env.wetness, true);
+    this.syncWetMaterials(env.wetness, true, this.lastNightFactor);
   }
 
   public update(
@@ -112,7 +113,8 @@ export class WeatherSystem {
       env.wetness = THREE.MathUtils.lerp(env.wetness, target.wetTarget, Math.min(1, wetRate));
     }
 
-    this.syncWetMaterials(env.wetness, false);
+    this.lastNightFactor = sky.nightFactor;
+    this.syncWetMaterials(env.wetness, false, sky.nightFactor);
 
     // Animate rain streaks around camera/player
     if (env.rainIntensity > 0.02) {
@@ -158,12 +160,16 @@ export class WeatherSystem {
     }
   }
 
-  private syncWetMaterials(wetness: number, force: boolean): void {
+  private syncWetMaterials(wetness: number, force: boolean, nightFactor = 0): void {
     const w = Math.max(0, Math.min(1, wetness));
+    const nf = Math.max(0, Math.min(1, nightFactor));
+    const clearcoatScale = THREE.MathUtils.lerp(0.92, 0.62, nf);
+    const wetClearcoatRough = THREE.MathUtils.lerp(0.05, 0.12, nf);
+    const wetEnvIntensity = THREE.MathUtils.lerp(1.65, 0.85, nf);
     for (const mat of this.wetMaterials) {
-      mat.clearcoat = w * 0.95;
-      mat.clearcoatRoughness = THREE.MathUtils.lerp(0.45, 0.04, w);
-      mat.envMapIntensity = THREE.MathUtils.lerp(0.55, 1.85, w);
+      mat.clearcoat = w * clearcoatScale;
+      mat.clearcoatRoughness = THREE.MathUtils.lerp(0.45, wetClearcoatRough, w);
+      mat.envMapIntensity = THREE.MathUtils.lerp(0.55, wetEnvIntensity, w);
       // Wet asphalt darkens slightly for high-contrast reflections
       const tint = THREE.MathUtils.lerp(1.0, 0.56, w);
       mat.color.setRGB(tint, tint, tint * (1 + w * 0.04));

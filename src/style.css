@@ -1230,3 +1230,410 @@ input[type='range'] {
   opacity: 0;
   transition: opacity 0.1s ease;
 }
+
+/* ============================================================================
+   PHASE 4: INTERACT PROMPT & GTA-STYLE VEHICLE TELEMETRY CLUSTER
+   ============================================================================ */
+
+.crosshair.vehicle-hidden {
+  opacity: 0 !important;
+}
+
+.weapon-pill.hidden-in-vehicle {
+  display: none;
+}
+
+.district-badge.vehicle-active {
+  bottom: 276px;
+}
+
+/* Lower-Center Interact Prompt Pill ([E] Enter Hypercar) */
+.interact-prompt {
+  position: fixed;
+  left: 50%;
+  bottom: 108px;
+  transform: translate(-50%, 10px) scale(0.96);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: rgba(9, 13, 22, 0.86);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55), 0 0 18px rgba(56, 189, 248, 0.22);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #f8fafc;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.16s ease;
+  z-index: 28;
+}
+
+.interact-prompt.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0) scale(1);
+}
+
+.interact-prefix {
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.interact-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #38bdf8, #0284c7);
+  color: #06101c;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+}
+
+.interact-text {
+  color: #ffffff;
+}
+
+/* Bottom-Right Vehicle Telemetry Cluster */
+.vehicle-hud {
+  position: fixed;
+  right: 18px;
+  bottom: 58px;
+  width: 264px;
+  padding: 12px 15px 13px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(10, 15, 25, 0.88), rgba(7, 11, 19, 0.78));
+  border: 1px solid var(--border-glass);
+  border-right: 3px solid var(--accent);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(14px) scale(0.97);
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.2s ease;
+  z-index: 26;
+}
+
+.vehicle-hud.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+}
+
+.veh-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.veh-name {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.veh-cam-tag {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.veh-speed-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px;
+  line-height: 1;
+}
+
+.veh-speed-block {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.veh-speed-num {
+  font-size: 46px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #ffffff 10%, #bae6fd 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  line-height: 0.92;
+}
+
+.veh-speed-unit {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: var(--text-muted);
+}
+
+.veh-gear-badge {
+  min-width: 40px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  color: #fde047;
+  font-variant-numeric: tabular-nums;
+}
+
+.veh-gear-badge.reverse {
+  color: #fb7185;
+  border-color: rgba(244, 63, 94, 0.5);
+  background: rgba(244, 63, 94, 0.16);
+}
+
+.veh-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.veh-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.veh-bar-label {
+  width: 32px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+}
+
+.veh-bar-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.veh-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.06s linear;
+}
+
+.veh-bar-fill.rpm {
+  background: linear-gradient(90deg, #38bdf8 0%, #facc15 72%, #f43f5e 100%);
+}
+
+.veh-bar-fill.rpm.redline {
+  background: linear-gradient(90deg, #fb923c, #f43f5e);
+  box-shadow: 0 0 10px rgba(244, 63, 94, 0.7);
+}
+
+.veh-bar-fill.nitro {
+  background: linear-gradient(90deg, #06b6d4, #60a5fa);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.35);
+}
+
+.veh-bar-fill.nitro.boosting {
+  background: linear-gradient(90deg, #fb923c, #facc15, #38bdf8);
+  box-shadow: 0 0 12px rgba(251, 146, 60, 0.85);
+}
+
+.veh-bar-fill.hull {
+  background: linear-gradient(90deg, #22c55e, #4ade80);
+}
+
+.veh-bar-fill.hull.warn {
+  background: linear-gradient(90deg, #f59e0b, #facc15);
+}
+
+.veh-bar-fill.hull.low {
+  background: linear-gradient(90deg, #dc2626, #f43f5e);
+  box-shadow: 0 0 8px rgba(244, 63, 94, 0.6);
+}
+
+.veh-bar-val {
+  width: 30px;
+  text-align: right;
+  font-size: 9.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #cbd5e1;
+}
+
+.vehicle-hud.stage-fire-border {
+  border-right-color: #ef4444;
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.55), 0 0 22px rgba(239, 68, 68, 0.32);
+}
+
+.vehicle-hud.stage-wreck-border {
+  border-right-color: #991b1b;
+}
+
+.veh-damage-alert {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.veh-damage-alert.visible {
+  display: flex;
+}
+
+.veh-damage-alert.stage-smoke {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(245, 158, 11, 0.55);
+}
+
+.veh-damage-alert.stage-fire {
+  color: #ffffff;
+  background: rgba(220, 38, 38, 0.48);
+  border: 1px solid rgba(248, 113, 113, 0.9);
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.55);
+  animation: fire-pulse 0.5s ease-in-out infinite alternate;
+}
+
+.veh-damage-alert.stage-wreck {
+  color: #fca5a5;
+  background: rgba(127, 29, 29, 0.36);
+  border: 1px solid rgba(185, 28, 28, 0.55);
+}
+
+@keyframes fire-pulse {
+  0% {
+    background: rgba(220, 38, 38, 0.42);
+    border-color: rgba(248, 113, 113, 0.72);
+    transform: scale(1);
+  }
+  100% {
+    background: rgba(239, 68, 68, 0.8);
+    border-color: #fecaca;
+    transform: scale(1.015);
+  }
+}
+
+.veh-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.veh-chip {
+  display: none;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+
+.veh-chip.shown {
+  display: inline-flex;
+}
+
+.veh-chip.chip-siren.active {
+  color: #ffffff;
+  border-color: rgba(244, 63, 94, 0.85);
+  background: rgba(244, 63, 94, 0.35);
+  animation: siren-pulse 0.55s steps(2, end) infinite;
+}
+
+.veh-chip.chip-vtol.active {
+  color: #06101c;
+  background: #38bdf8;
+  border-color: #7dd3fc;
+}
+
+.veh-chip.chip-gear {
+  color: #cbd5e1;
+}
+
+.veh-chip.chip-gear.active {
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.14);
+}
+
+.veh-chip.chip-alt,
+.veh-chip.chip-thr {
+  color: #e2e8f0;
+  background: rgba(56, 189, 248, 0.1);
+  border-color: rgba(56, 189, 248, 0.25);
+}
+
+.veh-chip.chip-abs.active {
+  color: #fde047;
+  border-color: rgba(250, 204, 21, 0.55);
+  background: rgba(250, 204, 21, 0.16);
+}
+
+.veh-chip.chip-drift.active {
+  color: #fdba74;
+  border-color: rgba(251, 146, 60, 0.65);
+  background: rgba(251, 146, 60, 0.22);
+}
+
+.veh-chip.chip-armed.active {
+  color: #fecdd3;
+  border-color: rgba(244, 63, 94, 0.6);
+  background: rgba(244, 63, 94, 0.2);
+}
+
+@keyframes siren-pulse {
+  0% {
+    background: rgba(239, 68, 68, 0.55);
+    border-color: #f87171;
+  }
+  100% {
+    background: rgba(59, 130, 246, 0.55);
+    border-color: #60a5fa;
+  }
+}

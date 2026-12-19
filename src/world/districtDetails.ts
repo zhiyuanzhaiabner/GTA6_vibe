@@ -4,6 +4,7 @@ import type { PhysicsWorld } from '../core/physics';
 import type { TextureLibrary } from '../core/textures';
 import type { SkyAtmosphere } from '../graphics/sky';
 import type { VfxSystem } from '../graphics/vfx';
+import type { GraphicsPreset } from '../core/types';
 import { getMarinBluffHeight, getTerrainHeight, type CityBlock } from './cityLayout';
 
 interface CullableCluster {
@@ -42,6 +43,7 @@ export class DistrictDetailsBuilder {
   private matUplight!: THREE.MeshBasicMaterial;
 
   public drawDistance = 240;
+  private steamDensityScale = 1.0;
 
   constructor(
     private scene: THREE.Scene,
@@ -63,6 +65,27 @@ export class DistrictDetailsBuilder {
 
   public setDrawDistance(dist: number): void {
     this.drawDistance = Math.max(100, dist);
+  }
+
+  public setGraphicsPreset(preset: GraphicsPreset): void {
+    switch (preset) {
+      case 'low':
+        this.drawDistance = 140;
+        this.steamDensityScale = 0.25;
+        break;
+      case 'medium':
+        this.drawDistance = 240;
+        this.steamDensityScale = 0.65;
+        break;
+      case 'high':
+        this.drawDistance = 360;
+        this.steamDensityScale = 1.0;
+        break;
+      case 'ultra':
+        this.drawDistance = 540;
+        this.steamDensityScale = 1.25;
+        break;
+    }
   }
 
   public queueDistrictLamp(kind: 'led' | 'amber' | 'globe' | 'sodium', x: number, y: number, z: number): void {
@@ -98,7 +121,7 @@ export class DistrictDetailsBuilder {
   }
 
   /**
-   * 1. Financial District: Multi-level elevated glass-and-steel skybridges spanning between downtown towers.
+   * 1. Financial District: Multi-level elevated glass-and-steel skybridges spanning between 2x downtown towers.
    */
   public buildFinancialSkybridges(): void {
     const glassMat = new THREE.MeshPhysicalMaterial({
@@ -113,13 +136,16 @@ export class DistrictDetailsBuilder {
       metalness: 0.78,
       roughness: 0.3,
     });
+    // Positioned cleanly across streets between Financial District high-rise blocks (clear of bank blocks 7,5 & 8,6)
     const bridges: { x: number; y: number; z: number; len: number; rotY: number }[] = [
-      { x: 96, y: 26, z: -48, len: 36, rotY: 0 },
-      { x: 96, y: 48, z: -48, len: 36, rotY: 0 },
-      { x: 192, y: 32, z: -48, len: 36, rotY: 0 },
-      { x: 192, y: 58, z: -48, len: 36, rotY: 0 },
-      { x: 144, y: 34, z: -96, len: 36, rotY: Math.PI / 2 },
-      { x: 240, y: 28, z: 0, len: 42, rotY: Math.PI / 2 },
+      { x: 384, y: 28, z: -188, len: 42, rotY: 0 },
+      { x: 384, y: 52, z: -188, len: 42, rotY: 0 },
+      { x: 512, y: 34, z: -188, len: 42, rotY: 0 },
+      { x: 512, y: 60, z: -188, len: 42, rotY: 0 },
+      { x: 448, y: 36, z: -128, len: 40, rotY: Math.PI / 2 },
+      { x: 512, y: 42, z: -64, len: 42, rotY: 0 },
+      { x: 576, y: 32, z: 0, len: 46, rotY: Math.PI / 2 },
+      { x: 318, y: 38, z: -248, len: 40, rotY: Math.PI / 2 },
     ];
 
     const group = new THREE.Group();
@@ -138,7 +164,7 @@ export class DistrictDetailsBuilder {
       group.add(sub);
     }
     this.scene.add(group);
-    this.cullClusters.push({ obj: group, center: new THREE.Vector3(160, 36, -48), radius: 160 });
+    this.cullClusters.push({ obj: group, center: new THREE.Vector3(448, 38, -140), radius: 280 });
   }
 
   /**
@@ -188,12 +214,17 @@ export class DistrictDetailsBuilder {
       seg.receiveShadow = true;
       group.add(seg);
 
-      // Hydrangea hedges & colorful flower clusters tucked inside each hairpin curve
+      // Terraced brick retaining planter tucked inside each hairpin curve (grounds Lombard on steep Nob Hill)
       if (i % 2 === 0) {
         const side = i % 4 === 0 ? 1 : -1;
         const hx = mid.x + Math.cos(yaw) * side * 5.2;
         const hz = mid.z - Math.sin(yaw) * side * 5.2;
         const hy = getTerrainHeight(hx, hz) + WORLD.SIDEWALK_HEIGHT + 0.55;
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.8, 3.2), brickMat);
+        wall.position.set(hx, hy - 0.75, hz);
+        wall.rotation.y = yaw;
+        group.add(wall);
+
         this.dummy.position.set(hx, hy, hz);
         this.dummy.rotation.set(0, yaw, 0);
         this.dummy.scale.set(2.4, 1.1, 2.8);
@@ -253,7 +284,7 @@ export class DistrictDetailsBuilder {
       roughness: 0.55,
     });
 
-    const pierZs = [-240, -110, 110, 240];
+    const pierZs = [-480, -240, 120, 360];
     const pileMatrices: THREE.Matrix4[] = [];
     const boatHullMats: THREE.Matrix4[] = [];
     const boatCabinMats: THREE.Matrix4[] = [];
@@ -263,9 +294,10 @@ export class DistrictDetailsBuilder {
 
     for (let pi = 0; pi < pierZs.length; pi++) {
       const pz = pierZs[pi];
-      const pierLen = 96;
-      const px = 460;
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(pierLen, 0.75, 18), boardMat);
+      const pierLen = 176;
+      const xStart = 796;
+      const px = xStart + pierLen * 0.5; // 884 (runs cleanly under Embarcadero coastal highway at X=836, Y=11.5)
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(pierLen, 0.75, 20), boardMat);
       deck.position.set(px, 1.4, pz);
       deck.castShadow = true;
       deck.receiveShadow = true;
@@ -277,15 +309,15 @@ export class DistrictDetailsBuilder {
         pz,
         pierLen * 0.5,
         0.38,
-        9,
+        10,
         { kind: 'ground', id: `wharf_pier_${pi}`, material: 'wood' },
         0.95,
         this.worldMask
       );
 
-      // Pier pilings
-      for (let x = 418; x <= 504; x += 14) {
-        for (const side of [-7.8, 7.8]) {
+      // Pier pilings reaching cleanly into SF Bay seabed
+      for (let x = xStart + 10; x <= xStart + pierLen - 6; x += 18) {
+        for (const side of [-8.8, 8.8]) {
           this.dummy.position.set(x, -1.8, pz + side);
           this.dummy.rotation.set(0, 0, 0);
           this.dummy.scale.set(1, 1, 1);
@@ -294,29 +326,29 @@ export class DistrictDetailsBuilder {
         }
       }
 
-      // Seafood market stalls along the pier
-      for (const sx of [432, 466]) {
+      // Seafood market stalls along the outer wharf section (east of highway X=856)
+      for (const sx of [872, 916, 948]) {
         const stall = new THREE.Mesh(new THREE.BoxGeometry(10, 3.4, 4.6), stallMat);
-        stall.position.set(sx, 3.45, pz - 4.8);
+        stall.position.set(sx, 3.45, pz - 5.4);
         stall.castShadow = true;
         group.add(stall);
         const awn = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.2, 3.2), awningMat);
-        awn.position.set(sx, 4.9, pz - 2.4);
+        awn.position.set(sx, 4.9, pz - 3.0);
         awn.rotation.x = 0.25;
         group.add(awn);
       }
 
       // Docked fishing trawlers & yachts moored alongside each pier
-      for (let b = 0; b < 3; b++) {
-        const bx = 434 + b * 28;
+      for (let b = 0; b < 4; b++) {
+        const bx = 866 + b * 28;
         const side = b % 2 === 0 ? 1 : -1;
-        const bz = pz + side * 14.5;
+        const bz = pz + side * 15.8;
         this.dummy.position.set(bx, WORLD.OCEAN_LEVEL + 0.55, bz);
         this.dummy.rotation.set(0, side > 0 ? 0.06 : Math.PI - 0.06, 0);
         this.dummy.scale.set(1, 1, 1);
         this.dummy.updateMatrix();
         boatHullMats.push(this.dummy.matrix.clone());
-        boatColors.push(new THREE.Color(hullPalette[(pi * 3 + b) % hullPalette.length]));
+        boatColors.push(new THREE.Color(hullPalette[(pi * 4 + b) % hullPalette.length]));
 
         this.dummy.position.set(bx - 1.4 * side, WORLD.OCEAN_LEVEL + 2.15, bz);
         this.dummy.updateMatrix();
@@ -358,16 +390,18 @@ export class DistrictDetailsBuilder {
     }
 
     this.scene.add(group);
-    this.cullClusters.push({ obj: group, center: new THREE.Vector3(460, 4, 0), radius: 340 });
+    this.cullClusters.push({ obj: group, center: new THREE.Vector3(884, 4, -60), radius: 520 });
   }
 
   /**
    * 6a. Golden Gate Park: Sprawling lush urban meadows, reflective park pond, and stone arch bridges!
+   * Trees are planted organically by TreeLibrary (zero cone/sphere foliage here).
    */
   public buildGoldenGateParkBlock(
     block: CityBlock,
-    treeOut: { x: number; y: number; z: number; scale: number; kind: 'cypress' | 'pine' }[]
+    _treeOut?: { x: number; y: number; z: number; scale: number; kind: 'cypress' | 'pine' }[]
   ): void {
+    void _treeOut;
     const group = new THREE.Group();
     const cx = block.cx;
     const cz = block.cz;
@@ -389,10 +423,10 @@ export class DistrictDetailsBuilder {
 
     // Reflective park lake + arched stone bridge in the center of the park block
     const pond = new THREE.Mesh(
-      new THREE.CylinderGeometry(16, 16, 0.25, 22),
+      new THREE.CylinderGeometry(18, 18, 0.25, 24),
       new THREE.MeshPhysicalMaterial({ color: 0x0d9488, roughness: 0.06, clearcoat: 1.0, metalness: 0.12 })
     );
-    pond.scale.set(1.25, 1, 0.72);
+    pond.scale.set(1.4, 1, 0.78);
     pond.position.set(cx, baseY + 0.14, cz);
     group.add(pond);
 
@@ -404,46 +438,36 @@ export class DistrictDetailsBuilder {
       color: 0xa8a29e,
       roughness: 0.9,
     });
-    const bridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.7, 26), stoneMat);
-    bridgeDeck.position.set(cx, baseY + 1.65, cz);
+    const bridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.75, 32), stoneMat);
+    bridgeDeck.position.set(cx, baseY + 1.85, cz);
     bridgeDeck.castShadow = true;
     bridgeDeck.receiveShadow = true;
     group.add(bridgeDeck);
 
-    for (const side of [-2.6, 2.6]) {
-      const parapet = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.15, 26), stoneMat);
-      parapet.position.set(cx + side, baseY + 2.35, cz);
+    // Arched abutment piers & stone parapets
+    for (const side of [-2.85, 2.85]) {
+      const parapet = new THREE.Mesh(new THREE.BoxGeometry(0.48, 1.15, 32), stoneMat);
+      parapet.position.set(cx + side, baseY + 2.55, cz);
       group.add(parapet);
     }
-
-    // Dense cypress & pine tree groves around the meadow perimeter
-    const offsets = [
-      [-28, -28], [-14, -30], [16, -28], [28, -22],
-      [-30, -6], [30, -8], [-28, 18], [-16, 28],
-      [14, 28], [28, 22], [-22, 6], [24, 10],
-    ];
-    for (let i = 0; i < offsets.length; i++) {
-      const tx = cx + offsets[i][0];
-      const tz = cz + offsets[i][1];
-      treeOut.push({
-        x: tx,
-        y: getTerrainHeight(tx, tz) + WORLD.SIDEWALK_HEIGHT,
-        z: tz,
-        scale: 1.15 + (i % 4) * 0.22,
-        kind: i % 2 === 0 ? 'cypress' : 'pine',
-      });
+    for (const zEnd of [-13.5, 13.5]) {
+      const abut = new THREE.Mesh(new THREE.BoxGeometry(6.8, 2.2, 3.8), stoneMat);
+      abut.position.set(cx, baseY + 0.85, cz + zEnd);
+      group.add(abut);
     }
 
     // Classic park globe lamps along bridge approaches
-    this.queueDistrictLamp('globe', cx - 4, baseY, cz - 16);
-    this.queueDistrictLamp('globe', cx + 4, baseY, cz + 16);
+    this.queueDistrictLamp('globe', cx - 4.4, baseY, cz - 19);
+    this.queueDistrictLamp('globe', cx + 4.4, baseY, cz + 19);
+    this.queueDistrictLamp('globe', cx - 4.4, baseY, cz + 19);
+    this.queueDistrictLamp('globe', cx + 4.4, baseY, cz - 19);
 
     this.scene.add(group);
-    this.cullClusters.push({ obj: group, center: new THREE.Vector3(cx, baseY, cz), radius: 110 });
+    this.cullClusters.push({ obj: group, center: new THREE.Vector3(cx, baseY, cz), radius: 130 });
   }
 
   /**
-   * 6b. Marin Headlands Cliffside Scenic Overlooks overlooking the Golden Gate Bridge & SF skyline!
+   * 6b. Marin Headlands Cliffside Scenic Overlooks overlooking the 2x Golden Gate Bridge & SF skyline!
    */
   public buildMarinScenicOverlooks(): void {
     const group = new THREE.Group();
@@ -456,14 +480,15 @@ export class DistrictDetailsBuilder {
     });
     const railMat = new THREE.MeshStandardMaterial({ color: 0x6b4f35, roughness: 0.9 });
 
+    // Positioned cleanly on West & East Marin Headlands ridges clear of Hwy 101 (-395) and Fort Solis ([-320, 680])
     const overlooks: [number, number][] = [
-      [-145, -942],
-      [145, -942],
+      [-620, -1930],
+      [780, -1930],
     ];
     for (const [ox, oz] of overlooks) {
-      const oy = Math.max(24, getMarinBluffHeight(ox, oz));
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(16, 18, 4.5, 16), stoneMat);
-      pad.position.set(ox, oy - 1.5, oz);
+      const oy = Math.max(26, getMarinBluffHeight(ox, oz));
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(18, 20, 4.8, 16), stoneMat);
+      pad.position.set(ox, oy - 1.6, oz);
       pad.castShadow = true;
       pad.receiveShadow = true;
       group.add(pad);
@@ -471,19 +496,19 @@ export class DistrictDetailsBuilder {
       // Viewing fence posts around the southern cliff overlook edge
       for (let i = 0; i < 9; i++) {
         const a = (i / 8) * Math.PI;
-        const px = ox + Math.cos(a) * 15.2;
-        const pz = oz + Math.sin(a) * 15.2;
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.3, 0.35), railMat);
-        post.position.set(px, oy + 1.15, pz);
+        const px = ox + Math.cos(a) * 17.0;
+        const pz = oz + Math.sin(a) * 17.0;
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.35, 0.35), railMat);
+        post.position.set(px, oy + 1.2, pz);
         group.add(post);
       }
       this.physics.addStaticBox(
         ox,
-        oy - 1.5,
+        oy - 1.6,
         oz,
-        15,
-        2.25,
-        15,
+        17,
+        2.4,
+        17,
         { kind: 'ground', id: `marin_overlook_${ox}`, material: 'concrete' },
         1.0,
         this.worldMask
@@ -491,7 +516,7 @@ export class DistrictDetailsBuilder {
     }
 
     this.scene.add(group);
-    this.cullClusters.push({ obj: group, center: new THREE.Vector3(0, 28, -942), radius: 220 });
+    this.cullClusters.push({ obj: group, center: new THREE.Vector3(80, 32, -1930), radius: 850 });
   }
 
   /**
@@ -669,10 +694,13 @@ export class DistrictDetailsBuilder {
       c.obj.visible = dist < maxD + c.radius;
     }
 
-    // Rising Chinatown street steam vents when camera is nearby
-    for (const sv of this.steamVents) {
-      if (cameraPos.distanceToSquared(sv) < 120 * 120 && Math.random() < dt * 7) {
-        vfx.spawnSmoke(sv, 0xdbeafe, 0.7, 2.8, 1.5);
+    // Rising Chinatown street steam vents when camera is nearby (scaled by preset for Intel HD 6000)
+    const steamChance = dt * 7 * this.steamDensityScale;
+    if (steamChance > 0) {
+      for (const sv of this.steamVents) {
+        if (cameraPos.distanceToSquared(sv) < 120 * 120 && Math.random() < steamChance) {
+          vfx.spawnSmoke(sv, 0xdbeafe, 0.7, 2.8, 1.5);
+        }
       }
     }
   }

@@ -4,8 +4,8 @@ import type { EnvironmentState } from '../core/types';
 const SKY_VERT = /* glsl */ `
   varying vec3 vWorldDir;
   void main() {
+    vWorldDir = position;
     vec4 wp = modelMatrix * vec4(position, 1.0);
-    vWorldDir = wp.xyz;
     vec4 mvPosition = viewMatrix * wp;
     gl_Position = projectionMatrix * mvPosition;
   }
@@ -22,6 +22,7 @@ const SKY_FRAG = /* glsl */ `
   uniform vec3 uGroundColor;
   uniform vec3 uSunColor;
   uniform float uSunIntensity;
+  uniform float uMoonIntensity;
   uniform float uNightFactor;
   uniform float uCloudCover;
   uniform float uTime;
@@ -60,7 +61,7 @@ const SKY_FRAG = /* glsl */ `
     float up = dir.y;
 
     // Rayleigh-inspired vertical gradient
-    float horizonBlend = pow(1.0 - clamp(up, 0.0, 1.0), 2.8);
+    float horizonBlend = pow(max(1.0 - clamp(up, 0.0, 1.0), 1e-5), 2.8);
     vec3 sky = mix(uZenithColor, uHorizonColor, horizonBlend);
 
     // Subtle below-horizon ground bounce for PMREM reflections
@@ -70,23 +71,28 @@ const SKY_FRAG = /* glsl */ `
 
     // Mie forward scattering halo around sun
     float sunCos = max(dot(dir, normalize(uSunDir)), 0.0);
-    float mieWide = pow(sunCos, 6.0) * 0.35;
-    float mieTight = pow(sunCos, 96.0) * 1.15;
+    float mieWide = pow(max(sunCos, 1e-5), 6.0) * 0.35;
+    float mieTight = pow(max(sunCos, 1e-5), 96.0) * 1.15;
     float sunDisc = smoothstep(0.9991, 0.99965, sunCos) * 8.0;
     float dayVis = (1.0 - uCloudCover * 0.72) * smoothstep(-0.08, 0.08, uSunDir.y);
     sky += uSunColor * (mieWide + mieTight) * dayVis * uSunIntensity;
     sky += uSunColor * sunDisc * dayVis * uSunIntensity * 1.6;
 
-    // Sunset/sunrise warm horizon band near sun azimuth
+    // Sunset/sunrise warm horizon band near sun azimuth (guarded against zenith singularity)
     float twilight = smoothstep(0.38, -0.05, uSunDir.y) * smoothstep(-0.22, 0.02, uSunDir.y);
-    float warmAz = pow(max(dot(normalize(vec3(dir.x, 0.0, dir.z)), normalize(vec3(uSunDir.x, 0.0, uSunDir.z))), 0.0), 2.5);
+    float dirXZLen = length(dir.xz);
+    vec2 dirAz = dirXZLen > 1e-4 ? dir.xz / dirXZLen : vec2(1.0, 0.0);
+    float sunXZLen = length(uSunDir.xz);
+    vec2 sunAz = sunXZLen > 1e-4 ? uSunDir.xz / sunXZLen : vec2(1.0, 0.0);
+    float warmAz = pow(max(dot(dirAz, sunAz), 1e-5), 2.5);
     sky += vec3(1.15, 0.38, 0.14) * twilight * warmAz * horizonBlend * (1.0 - uCloudCover * 0.55) * 0.95;
 
-    // Moon & subtle halo at night
+    // Restrained moon disc & soft cool-silver halo at night (avoids bloom/PMREM glare)
     float moonCos = max(dot(dir, normalize(uMoonDir)), 0.0);
-    float moonDisc = smoothstep(0.99935, 0.9997, moonCos) * 2.2;
-    float moonHalo = pow(moonCos, 42.0) * 0.18;
-    sky += vec3(0.72, 0.84, 1.0) * (moonDisc + moonHalo) * uNightFactor * (1.0 - uCloudCover * 0.85);
+    float moonDisc = smoothstep(0.99935, 0.9997, moonCos) * 0.95;
+    float moonHalo = pow(max(moonCos, 1e-5), 42.0) * 0.055;
+    float moonVis = smoothstep(-0.04, 0.12, uMoonDir.y) * (1.0 - uCloudCover * 0.85);
+    sky += vec3(0.76, 0.84, 0.95) * (moonDisc + moonHalo) * uNightFactor * moonVis * uMoonIntensity;
 
     // Crisp procedural stars at night
     if (uNightFactor > 0.05 && up > 0.05) {
@@ -113,7 +119,7 @@ const SKY_FRAG = /* glsl */ `
       vec2 shadowUv = cloudUv + normalize(uSunDir.xz + vec2(0.0001)) * 0.14;
       float nShadow = fbm(shadowUv);
       float lit = clamp(1.0 - (nShadow - n1) * 2.8, 0.22, 1.0);
-      float silverLining = pow(sunCos, 10.0) * (1.0 - cloud * 0.45) * 0.65 * dayVis;
+      float silverLining = pow(max(sunCos, 1e-5), 10.0) * (1.0 - cloud * 0.45) * 0.65 * dayVis;
 
       vec3 cloudBase = mix(uHorizonColor * 0.62, vec3(0.14, 0.17, 0.22), uCloudCover * 0.65);
       vec3 cloudLit = mix(vec3(1.02, 0.99, 0.96), uSunColor * 1.15, twilight * 0.7);
@@ -171,13 +177,14 @@ export class SkyAtmosphere {
         uGroundColor: { value: new THREE.Color(0x3a3d42) },
         uSunColor: { value: new THREE.Color(0xfff1d6) },
         uSunIntensity: { value: 1.0 },
+        uMoonIntensity: { value: 1.0 },
         uNightFactor: { value: 0.0 },
         uCloudCover: { value: 0.2 },
         uTime: { value: 0.0 },
       },
     });
 
-    const skyGeo = new THREE.SphereGeometry(4800, 32, 20);
+    const skyGeo = new THREE.SphereGeometry(10800, 36, 22);
     this.skyMesh = new THREE.Mesh(skyGeo, this.skyMaterial);
     this.skyMesh.frustumCulled = false;
     this.skyMesh.renderOrder = -100;
@@ -188,8 +195,8 @@ export class SkyAtmosphere {
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(1536, 1536);
     this.sunLight.shadow.camera.near = 10;
-    this.sunLight.shadow.camera.far = 520;
-    const d = 110;
+    this.sunLight.shadow.camera.far = 920;
+    const d = 120;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
@@ -230,8 +237,8 @@ export class SkyAtmosphere {
       this.envCityBlocks.push(m);
     }
 
-    // Standard fallback FogExp2 synced with atmospheric horizon
-    this.scene.fog = new THREE.FogExp2(0xb8d4ec, 0.0014);
+    // Standard fallback FogExp2 synced with atmospheric horizon (2x expanded world)
+    this.scene.fog = new THREE.FogExp2(0xb8d4ec, 0.00042);
   }
 
   public triggerLightning(strength = 1.0): void {
@@ -249,7 +256,7 @@ export class SkyAtmosphere {
 
   public setShadowMapSize(size: number): void {
     const clamped = Math.max(512, Math.min(4096, size));
-    const d = clamped >= 4096 ? 195 : clamped >= 2048 ? 145 : 105;
+    const d = clamped >= 4096 ? 240 : clamped >= 2048 ? 175 : 120;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
@@ -342,22 +349,23 @@ export class SkyAtmosphere {
     }
     const snap = 2.0;
     const tx = Math.round(focusPos.x / snap) * snap;
+    const ty = Math.max(0, Math.round(focusPos.y / snap) * snap);
     const tz = Math.round(focusPos.z / snap) * snap;
-    this.sunLight.target.position.set(tx, 0, tz);
-    this.sunLight.position.set(tx + clampedDir.x * 160, clampedDir.y * 160, tz + clampedDir.z * 160);
+    this.sunLight.target.position.set(tx, ty, tz);
+    this.sunLight.position.set(tx + clampedDir.x * 260, ty + clampedDir.y * 260, tz + clampedDir.z * 260);
     this.sunLight.target.updateMatrixWorld();
 
     if (this.sunDir.y > -0.02) {
       this.sunLight.color.copy(this.sunColor);
       this.sunLight.intensity = (0.6 + dayFactor * 2.95) * (1 - storm * 0.62) + this.lightningFlash * 4.0;
     } else {
-      this.sunLight.color.setHex(0x88b4f0);
-      this.sunLight.intensity = (0.48 + (1 - storm) * 0.28) + this.lightningFlash * 5.0;
+      this.sunLight.color.setHex(0x90b6ea);
+      this.sunLight.intensity = 0.22 + (1 - storm) * 0.16 + this.lightningFlash * 4.5;
     }
 
     this.hemiLight.color.copy(zenith).lerp(horiz, 0.55);
     this.hemiLight.groundColor.copy(ground);
-    this.hemiLight.intensity = THREE.MathUtils.lerp(0.95, 0.42, this.nightFactor) + this.lightningFlash * 1.4;
+    this.hemiLight.intensity = THREE.MathUtils.lerp(0.95, 0.44, this.nightFactor) + this.lightningFlash * 1.4;
 
     if (this.nightFactor > 0.35) {
       this.fillLight.color.copy(this.districtNightMood);
@@ -369,15 +377,15 @@ export class SkyAtmosphere {
     // Keep sky dome centered on player
     this.skyMesh.position.set(focusPos.x, 0, focusPos.z);
 
-    // Update built-in fog (tuned for 4-5x expanded SF Bay vistas)
+    // Update built-in fog (tuned for 2x expanded SF Bay & Marin vistas)
     if (this.scene.fog instanceof THREE.FogExp2) {
       this.scene.fog.color.copy(this.fogColor);
-      const baseDensity = THREE.MathUtils.lerp(0.00058, 0.00095, this.nightFactor);
-      this.scene.fog.density = baseDensity + env.rainIntensity * 0.0016 + env.cloudCover * 0.00035;
+      const baseDensity = THREE.MathUtils.lerp(0.00028, 0.00048, this.nightFactor);
+      this.scene.fog.density = baseDensity + env.rainIntensity * 0.0011 + env.cloudCover * 0.00018;
     }
 
-    // Tone-mapping exposure slightly higher at night for legible rich shadows
-    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(1.02, 1.18, this.nightFactor) - storm * 0.06;
+    // Balanced night exposure so streets remain legible without blown-out moon reflections
+    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(1.02, 1.06, this.nightFactor) - storm * 0.06;
 
     // Refresh PMREM environment map lazily when lighting changes meaningfully
     const timeChanged = Math.abs(env.timeOfDay - this.lastEnvTime) > 0.28;
@@ -400,9 +408,12 @@ export class SkyAtmosphere {
       }
     }
     const prev = this.envRT;
+    // Dampen moon disc/halo while baking PMREM so clearcoats and wet roads don't blow out at night
+    this.skyMaterial.uniforms.uMoonIntensity.value = 0.28;
     this.envRT = this.pmrem.fromScene(this.envScene, 0.035);
+    this.skyMaterial.uniforms.uMoonIntensity.value = 1.0;
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = THREE.MathUtils.lerp(0.95, 0.72, this.nightFactor) * (1 - env.cloudCover * 0.22);
+    this.scene.environmentIntensity = THREE.MathUtils.lerp(0.92, 0.40, this.nightFactor) * (1 - env.cloudCover * 0.22);
     if (prev) prev.dispose();
     this.lastEnvTime = env.timeOfDay;
     this.lastEnvCloud = env.cloudCover;

@@ -7,8 +7,8 @@ import type { WeatherSystem } from '../graphics/weather';
 
 /**
  * Iconic International Orange Golden Gate-style Suspension Bridge spanning the
- * Golden Gate Strait from the San Francisco peninsula (Z = -384) to the
- * Northern Military Base Bluffs (Z = -944) along X = 0.
+ * Golden Gate Strait from the San Francisco peninsula (Z = -768) to the
+ * Northern Military Base Bluffs (Z = -1888) along X = 0 (1120m total span).
  */
 export class GoldenGateBridge {
   private worldMask = makeCollisionGroups(COLLISION_GROUPS.WORLD, 0xffff);
@@ -16,16 +16,17 @@ export class GoldenGateBridge {
   private lampBulbs: THREE.MeshBasicMaterial[] = [];
   private elapsed = 0;
 
-  // Key bridge span coordinates
+  // Key 2x bridge span coordinates (1120m total)
   private readonly x = WORLD.BRIDGE_X; // 0
-  private readonly zSouthStart = WORLD.BRIDGE_SOUTH_Z; // -384 (meets city avenue)
-  private readonly zSouthAnchor = -464;
-  private readonly zSouthTower = -556;
-  private readonly zNorthTower = -772;
-  private readonly zNorthAnchor = -864;
-  private readonly zNorthEnd = WORLD.BRIDGE_NORTH_Z; // -944 (meets Marin military bluffs at y=28)
-  private readonly deckWidth = 24;
-  private readonly towerTopY = 128;
+  private readonly zSouthStart = WORLD.BRIDGE_SOUTH_Z; // -768 (meets SF north boulevard)
+  private readonly zSouthAnchor = -978; // 210m south approach ramp
+  private readonly zSouthTower = -1148; // 170m south side span
+  private readonly zNorthTower = -1508; // 360m main suspension span (midZ = -1328)
+  private readonly zNorthAnchor = -1678; // 170m north side span
+  private readonly zNorthEnd = WORLD.BRIDGE_NORTH_Z; // -1888 (meets Fort Solis bluffs at y=32)
+  private readonly deckWidth = 28; // wide 4-lane roadway + twin pedestrian walkways
+  private readonly towerTopY = 176;
+  private readonly anchorDeckY = 36.0;
 
   constructor(
     private scene: THREE.Scene,
@@ -35,30 +36,30 @@ export class GoldenGateBridge {
   ) {}
 
   /**
-   * Smooth longitudinal deck profile connecting SF peninsula (y=0 at Z=-384)
-   * over the arched main span (y=38 at center Z=-664) to Marin bluffs (y=28 at Z=-944).
+   * Smooth longitudinal deck profile connecting SF peninsula (y=0 at Z=-768)
+   * over the arched main span (y=BRIDGE_DECK_Y=44 at center Z=-1328) to Marin bluffs (y=32 at Z=-1888).
    */
   public getDeckY(z: number): number {
     if (z >= this.zSouthStart) return 0;
     if (z <= this.zNorthEnd) return WORLD.MILITARY_BASE_Y;
 
     if (z > this.zSouthAnchor) {
-      // South approach ramp: Z = -384 (y=0) -> Z = -464 (y=32)
+      // South approach ramp: Z = -768 (y=0) -> Z = -978 (y=36)
       const t = (this.zSouthStart - z) / (this.zSouthStart - this.zSouthAnchor);
       const s = t * t * (3 - 2 * t);
-      return 32.0 * s;
+      return this.anchorDeckY * s;
     }
     if (z < this.zNorthAnchor) {
-      // North approach ramp: Z = -864 (y=32) -> Z = -944 (y=28)
+      // North approach ramp: Z = -1678 (y=36) -> Z = -1888 (y=32)
       const t = (this.zNorthAnchor - z) / (this.zNorthAnchor - this.zNorthEnd);
       const s = t * t * (3 - 2 * t);
-      return 32.0 * (1 - s) + WORLD.MILITARY_BASE_Y * s;
+      return this.anchorDeckY * (1 - s) + WORLD.MILITARY_BASE_Y * s;
     }
-    // Graceful parabolic main suspension arch: y = 32 at anchors -> y = 39 at midspan
+    // Graceful parabolic main suspension arch: y = 36 at anchors -> y = 44 at midspan
     const midZ = (this.zSouthAnchor + this.zNorthAnchor) * 0.5;
     const halfSpan = (this.zSouthAnchor - this.zNorthAnchor) * 0.5;
     const u = (z - midZ) / halfSpan; // -1..1
-    return 32.0 + (1 - u * u) * 7.0;
+    return this.anchorDeckY + (1 - u * u) * (WORLD.BRIDGE_DECK_Y - this.anchorDeckY);
   }
 
   /**
@@ -66,14 +67,15 @@ export class GoldenGateBridge {
    */
   private getCableY(z: number): number {
     const towerY = this.towerTopY - 3;
-    const midLowY = 43.5;
+    const anchorTieY = this.anchorDeckY + 3.0;
+    const midLowY = WORLD.BRIDGE_DECK_Y + 4.8;
     if (z >= this.zSouthTower && z <= this.zSouthAnchor) {
       const t = (z - this.zSouthTower) / (this.zSouthAnchor - this.zSouthTower);
-      return towerY * (1 - t) * (1 - t) + 33 * (1 - (1 - t) * (1 - t));
+      return towerY * (1 - t) * (1 - t) + anchorTieY * (1 - (1 - t) * (1 - t));
     }
     if (z <= this.zNorthTower && z >= this.zNorthAnchor) {
       const t = (this.zNorthTower - z) / (this.zNorthTower - this.zNorthAnchor);
-      return towerY * (1 - t) * (1 - t) + 33 * (1 - (1 - t) * (1 - t));
+      return towerY * (1 - t) * (1 - t) + anchorTieY * (1 - (1 - t) * (1 - t));
     }
     // Main span parabola between zSouthTower and zNorthTower
     const midZ = (this.zSouthTower + this.zNorthTower) * 0.5;
@@ -130,11 +132,11 @@ export class GoldenGateBridge {
     });
 
     // 1. Segmented sloped bridge deck + truss underside + Rapier3D physics colliders
-    const segs = 28;
-    const totalSpan = this.zSouthStart - this.zNorthEnd; // 560m
+    const segs = 44;
+    const totalSpan = this.zSouthStart - this.zNorthEnd; // 1120m
     const dz = totalSpan / segs;
 
-    const lampPostGeo = new THREE.CylinderGeometry(0.14, 0.2, 6.8, 6);
+    const lampPostGeo = new THREE.CylinderGeometry(0.14, 0.2, 7.2, 6);
     const lampBulbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.9, 1.1) });
     this.lampBulbs.push(lampBulbMat);
     const lampPostMatrices: THREE.Matrix4[] = [];
@@ -154,17 +156,17 @@ export class GoldenGateBridge {
 
       const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), pitch);
 
-      // Asphalt roadway surface
-      const roadMesh = new THREE.Mesh(new THREE.BoxGeometry(this.deckWidth - 4.4, 0.45, segLen + 0.15), deckRoadMat);
+      // Wide 4-lane asphalt roadway surface
+      const roadMesh = new THREE.Mesh(new THREE.BoxGeometry(this.deckWidth - 5.2, 0.45, segLen + 0.18), deckRoadMat);
       roadMesh.position.set(this.x, ym - 0.22, zm);
       roadMesh.quaternion.copy(q);
       roadMesh.receiveShadow = true;
       this.scene.add(roadMesh);
 
       // Structural International Orange steel stiffening truss under deck
-      const trussH = zm < this.zSouthAnchor && zm > this.zNorthAnchor ? 4.4 : 2.8;
+      const trussH = zm < this.zSouthAnchor && zm > this.zNorthAnchor ? 5.2 : 3.2;
       const truss = new THREE.Mesh(
-        new THREE.BoxGeometry(this.deckWidth + 0.8, trussH, segLen + 0.15),
+        new THREE.BoxGeometry(this.deckWidth + 1.0, trussH, segLen + 0.18),
         orangeSteelMat
       );
       truss.position.set(this.x, ym - trussH * 0.5 - 0.42, zm);
@@ -175,13 +177,13 @@ export class GoldenGateBridge {
 
       // Raised pedestrian walkways + safety guardrails on both sides
       for (const side of [-1, 1]) {
-        const walk = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.4, segLen + 0.12), sidewalkMat);
-        walk.position.set(this.x + side * (this.deckWidth * 0.5 - 1.1), ym + 0.05, zm);
+        const walk = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.42, segLen + 0.14), sidewalkMat);
+        walk.position.set(this.x + side * (this.deckWidth * 0.5 - 1.3), ym + 0.05, zm);
         walk.quaternion.copy(q);
         this.scene.add(walk);
 
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.35, segLen + 0.12), orangeSteelMat);
-        rail.position.set(this.x + side * (this.deckWidth * 0.5 + 0.1), ym + 0.75, zm);
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.45, segLen + 0.14), orangeSteelMat);
+        rail.position.set(this.x + side * (this.deckWidth * 0.5 + 0.12), ym + 0.78, zm);
         rail.quaternion.copy(q);
         this.scene.add(rail);
       }
@@ -189,26 +191,26 @@ export class GoldenGateBridge {
       // Bridge streetlights every 2nd segment
       if (i % 2 === 1) {
         for (const side of [-1, 1]) {
-          const lx = this.x + side * (this.deckWidth * 0.5 - 0.6);
-          dummy.position.set(lx, ym + 3.4, zm);
+          const lx = this.x + side * (this.deckWidth * 0.5 - 0.65);
+          dummy.position.set(lx, ym + 3.6, zm);
           dummy.rotation.set(0, 0, 0);
           dummy.scale.set(1, 1, 1);
           dummy.updateMatrix();
           lampPostMatrices.push(dummy.matrix.clone());
 
-          dummy.position.set(lx - side * 1.1, ym + 6.6, zm);
-          dummy.scale.set(1.2, 0.35, 0.5);
+          dummy.position.set(lx - side * 1.15, ym + 7.0, zm);
+          dummy.scale.set(1.3, 0.36, 0.55);
           dummy.updateMatrix();
           lampBulbMatrices.push(dummy.matrix.clone());
         }
       }
 
       // Approach viaduct piers under south & north ramps
-      if ((zm > this.zSouthAnchor + 10 || zm < this.zNorthAnchor - 10) && i % 2 === 0 && ym > 3.5) {
-        const pierH = ym + 6;
+      if ((zm > this.zSouthAnchor + 14 || zm < this.zNorthAnchor - 14) && i % 2 === 0 && ym > 3.5) {
+        const pierH = ym + 8;
         for (const side of [-1, 1]) {
-          const pier = new THREE.Mesh(new THREE.BoxGeometry(2.8, pierH, 2.8), concreteMat);
-          pier.position.set(this.x + side * 8.2, ym - pierH * 0.5 - 1.5, zm);
+          const pier = new THREE.Mesh(new THREE.BoxGeometry(3.2, pierH, 3.2), concreteMat);
+          pier.position.set(this.x + side * 9.8, ym - pierH * 0.5 - 1.6, zm);
           pier.castShadow = true;
           pier.receiveShadow = true;
           this.scene.add(pier);
@@ -232,11 +234,11 @@ export class GoldenGateBridge {
       // Guardrail side colliders so vehicles stay on the bridge
       for (const side of [-1, 1]) {
         this.physics.addStaticBox(
-          this.x + side * (this.deckWidth * 0.5 + 0.35),
-          ym + 0.9,
+          this.x + side * (this.deckWidth * 0.5 + 0.4),
+          ym + 0.95,
           zm,
-          0.4,
-          1.1,
+          0.42,
+          1.15,
           segLen * 0.52,
           { kind: 'building', id: `gg_rail_${i}_${side}`, material: 'metal' },
           0.6,
@@ -244,6 +246,28 @@ export class GoldenGateBridge {
           q
         );
       }
+    }
+
+    // Smooth concrete abutment aprons at south (Z=-768) and north (Z=-1888) ends
+    for (const [az, ay] of [
+      [this.zSouthStart + 6, 0],
+      [this.zNorthEnd - 8, WORLD.MILITARY_BASE_Y],
+    ]) {
+      const apron = new THREE.Mesh(new THREE.BoxGeometry(this.deckWidth + 4, 1.2, 20), concreteMat);
+      apron.position.set(this.x, ay - 0.6, az);
+      apron.receiveShadow = true;
+      this.scene.add(apron);
+      this.physics.addStaticBox(
+        this.x,
+        ay - 0.6,
+        az,
+        this.deckWidth * 0.5 + 2,
+        0.6,
+        10,
+        { kind: 'ground', id: `gg_abutment_${az}`, material: 'concrete' },
+        1.05,
+        this.worldMask
+      );
     }
 
     // Instanced bridge lamp posts & glowing fixtures
@@ -259,16 +283,16 @@ export class GoldenGateBridge {
 
     // 2. Massive Concrete Anchorages at South & North ends of the suspension span
     for (const az of [this.zSouthAnchor, this.zNorthAnchor]) {
-      const anch = new THREE.Mesh(new THREE.BoxGeometry(34, 42, 26), concreteMat);
-      anch.position.set(this.x, 15, az);
+      const anch = new THREE.Mesh(new THREE.BoxGeometry(46, 48, 32), concreteMat);
+      anch.position.set(this.x, 18, az);
       anch.castShadow = true;
       anch.receiveShadow = true;
       this.scene.add(anch);
 
       // Decorative Art Deco concrete pylon caps
       for (const side of [-1, 1]) {
-        const pylon = new THREE.Mesh(new THREE.BoxGeometry(5.5, 48, 8), concreteMat);
-        pylon.position.set(this.x + side * 14.2, 20, az);
+        const pylon = new THREE.Mesh(new THREE.BoxGeometry(6.4, 56, 9.5), concreteMat);
+        pylon.position.set(this.x + side * 18.4, 24, az);
         pylon.castShadow = true;
         this.scene.add(pylon);
       }
@@ -277,20 +301,20 @@ export class GoldenGateBridge {
     // 3. Twin Iconic Art Deco Stepped International Orange Towers
     const beaconMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.5, 0.25, 0.2) });
     for (const tz of [this.zSouthTower, this.zNorthTower]) {
-      // Reinforced concrete caisson foundation pier emerging from bay water
-      const caisson = new THREE.Mesh(new THREE.BoxGeometry(38, 18, 16), concreteMat);
-      caisson.position.set(this.x, 2, tz);
+      // Reinforced concrete caisson foundation pier emerging from strait water
+      const caisson = new THREE.Mesh(new THREE.BoxGeometry(52, 22, 20), concreteMat);
+      caisson.position.set(this.x, 3, tz);
       caisson.castShadow = true;
       caisson.receiveShadow = true;
       this.scene.add(caisson);
 
-      // Twin stepped Art Deco tower legs
-      const legHalfX = 13.4;
+      // Twin stepped Art Deco tower legs (clear of the 28m deck + guardrails)
+      const legHalfX = 18.4;
       const tiers = [
-        { y0: 9, y1: 42, w: 6.4, d: 8.6 },
-        { y0: 42, y1: 76, w: 5.4, d: 7.4 },
-        { y0: 76, y1: 106, w: 4.5, d: 6.2 },
-        { y0: 106, y1: this.towerTopY, w: 3.6, d: 5.0 },
+        { y0: 10, y1: 52, w: 7.4, d: 10.2 },
+        { y0: 52, y1: 96, w: 6.2, d: 8.6 },
+        { y0: 96, y1: 138, w: 5.1, d: 7.2 },
+        { y0: 138, y1: this.towerTopY, w: 4.1, d: 5.8 },
       ];
       for (const side of [-1, 1]) {
         const lx = this.x + side * legHalfX;
@@ -303,21 +327,21 @@ export class GoldenGateBridge {
           this.scene.add(leg);
         }
         // Cable saddle housing at tower peak
-        const saddle = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.2, 6.2), orangeSteelMat);
-        saddle.position.set(lx, this.towerTopY + 1.2, tz);
+        const saddle = new THREE.Mesh(new THREE.BoxGeometry(5.0, 3.8, 7.2), orangeSteelMat);
+        saddle.position.set(lx, this.towerTopY + 1.4, tz);
         this.scene.add(saddle);
 
         // Pulsing red aviation beacon at peak
-        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 10), beaconMat);
-        beacon.position.set(lx, this.towerTopY + 4.2, tz);
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 10), beaconMat);
+        beacon.position.set(lx, this.towerTopY + 4.8, tz);
         this.scene.add(beacon);
         this.beacons.push(beacon);
       }
 
-      // Horizontal Art Deco portal struts connecting the twin legs
-      const strutHeights = [26, 62, 86, 106, 122];
+      // Horizontal Art Deco portal struts connecting the twin legs (above deck height = 44!)
+      const strutHeights = [26, 72, 104, 134, 162];
       for (const sy of strutHeights) {
-        const strut = new THREE.Mesh(new THREE.BoxGeometry(legHalfX * 2 - 2, 5.2, 4.2), orangeSteelMat);
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(legHalfX * 2 - 2, 6.0, 4.8), orangeSteelMat);
         strut.position.set(this.x, sy, tz);
         strut.castShadow = true;
         this.scene.add(strut);
@@ -325,27 +349,27 @@ export class GoldenGateBridge {
     }
 
     // 4. Sweeping Catenary Main Suspension Cables + Instanced Vertical Suspender Ropes
-    const cableXOffset = 13.4;
+    const cableXOffset = 18.4;
     const suspMatrices: THREE.Matrix4[] = [];
-    const suspGeo = new THREE.CylinderGeometry(0.14, 0.14, 1, 6);
+    const suspGeo = new THREE.CylinderGeometry(0.18, 0.18, 1, 6);
 
     for (const side of [-1, 1]) {
       const cx = this.x + side * cableXOffset;
       const pts: THREE.Vector3[] = [];
-      const steps = 48;
+      const steps = 64;
       for (let i = 0; i <= steps; i++) {
         const z = this.zSouthAnchor + (this.zNorthAnchor - this.zSouthAnchor) * (i / steps);
         pts.push(new THREE.Vector3(cx, this.getCableY(z), z));
       }
       const curve = new THREE.CatmullRomCurve3(pts);
-      const cableGeo = new THREE.TubeGeometry(curve, 56, 0.85, 8, false);
+      const cableGeo = new THREE.TubeGeometry(curve, 72, 1.0, 8, false);
       const cableMesh = new THREE.Mesh(cableGeo, darkCableMat);
       cableMesh.castShadow = true;
       this.scene.add(cableMesh);
 
-      // Vertical suspender ropes every 12m
-      for (let z = this.zSouthAnchor - 12; z >= this.zNorthAnchor + 12; z -= 12) {
-        if (Math.abs(z - this.zSouthTower) < 7 || Math.abs(z - this.zNorthTower) < 7) continue;
+      // Vertical suspender ropes every 18m across the entire 700m suspended span
+      for (let z = this.zSouthAnchor - 18; z >= this.zNorthAnchor + 18; z -= 18) {
+        if (Math.abs(z - this.zSouthTower) < 10 || Math.abs(z - this.zNorthTower) < 10) continue;
         const topY = this.getCableY(z);
         const botY = this.getDeckY(z);
         const h = Math.max(1, topY - botY);
@@ -361,6 +385,30 @@ export class GoldenGateBridge {
     suspMatrices.forEach((m, idx) => suspInst.setMatrixAt(idx, m));
     suspInst.instanceMatrix.needsUpdate = true;
     this.scene.add(suspInst);
+
+    // Outrigger steel floorbeams tying suspender cables cleanly into deck edge
+    const beamMatrices: THREE.Matrix4[] = [];
+    for (const side of [-1, 1]) {
+      for (let z = this.zSouthAnchor - 18; z >= this.zNorthAnchor + 18; z -= 18) {
+        if (Math.abs(z - this.zSouthTower) < 10 || Math.abs(z - this.zNorthTower) < 10) continue;
+        const botY = this.getDeckY(z);
+        dummy.position.set(this.x + side * (this.deckWidth * 0.5 + 2.2), botY - 0.45, z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        beamMatrices.push(dummy.matrix.clone());
+      }
+    }
+    if (beamMatrices.length > 0) {
+      const beamInst = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(4.8, 0.65, 0.65),
+        orangeSteelMat,
+        beamMatrices.length
+      );
+      beamMatrices.forEach((m, idx) => beamInst.setMatrixAt(idx, m));
+      beamInst.instanceMatrix.needsUpdate = true;
+      this.scene.add(beamInst);
+    }
   }
 
   public update(dt: number, sky: SkyAtmosphere): void {

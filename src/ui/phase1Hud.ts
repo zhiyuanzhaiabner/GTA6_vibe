@@ -14,6 +14,7 @@ import type {
   WeatherType,
 } from '../core/types';
 import type { DistrictRegionInfo } from '../world/cityLayout';
+import type { VehicleHudSnapshot } from '../vehicles/vehicleTypes';
 
 export interface HudCallbacks {
   onStartExplore: () => void;
@@ -54,6 +55,10 @@ export interface HudUpdateData {
   isRagdoll?: boolean;
   isSwimming?: boolean;
   flyCamMode?: boolean;
+  vehicle?: VehicleHudSnapshot;
+  interactPrompt?: string;
+  ridingTrain?: boolean;
+  trainView?: 'roof' | 'interior';
 }
 
 type SpawnerCategory = 'ground' | 'aircraft' | 'military' | 'boats';
@@ -163,6 +168,35 @@ export class Phase1Hud {
   private elWeaponCat!: HTMLElement;
   private elWeaponAmmo!: HTMLElement;
   private elStickyCount!: HTMLElement;
+  private elWeaponPill!: HTMLElement;
+  private elControlsBar!: HTMLElement;
+
+  // Phase 4 Vehicle Telemetry & Interact Prompt elements
+  private elInteractPrompt!: HTMLElement;
+  private elInteractPrefix!: HTMLElement;
+  private elInteractKey!: HTMLElement;
+  private elInteractText!: HTMLElement;
+  private elVehicleHud!: HTMLElement;
+  private elVehName!: HTMLElement;
+  private elVehCam!: HTMLElement;
+  private elVehSpeed!: HTMLElement;
+  private elVehGear!: HTMLElement;
+  private elVehRpmFill!: HTMLElement;
+  private elVehNitroLabel!: HTMLElement;
+  private elVehNitroFill!: HTMLElement;
+  private elVehHpFill!: HTMLElement;
+  private elVehHpText!: HTMLElement;
+  private elVehDamageAlert!: HTMLElement;
+  private elVehChipSiren!: HTMLElement;
+  private elVehChipVtol!: HTMLElement;
+  private elVehChipGear!: HTMLElement;
+  private elVehChipAbs!: HTMLElement;
+  private elVehChipDrift!: HTMLElement;
+  private elVehChipAlt!: HTMLElement;
+  private elVehChipThr!: HTMLElement;
+  private elVehChipArmed!: HTMLElement;
+  private lastControlsMode = '';
+  private lastInteractPrompt = '';
 
   private elGfxDetail!: HTMLElement;
   private elDistrictBadge!: HTMLElement;
@@ -198,7 +232,7 @@ export class Phase1Hud {
         <div class="brand-pill">
           <span class="brand-dot"></span>
           <span class="brand-name">SAN SOLIS</span>
-          <span class="brand-tag">PHASE 3 · SANDBOX</span>
+          <span class="brand-tag">PHASE 4 · ALL VEHICLES</span>
         </div>
         <div class="toast-banner" id="hud-toast"></div>
       </div>
@@ -390,20 +424,67 @@ export class Phase1Hud {
         </div>
       </div>
 
+      <div class="interact-prompt" id="hud-interact-prompt">
+        <span class="interact-prefix" id="hud-interact-prefix">Press</span>
+        <kbd class="interact-key" id="hud-interact-key">E</kbd>
+        <span class="interact-text" id="hud-interact-text"></span>
+      </div>
+
+      <div class="vehicle-hud" id="vehicle-hud">
+        <div class="veh-head">
+          <span class="veh-name" id="veh-name">APEX HYPERCAR</span>
+          <span class="veh-cam-tag" id="veh-cam">CHASE</span>
+        </div>
+        <div class="veh-speed-row">
+          <div class="veh-speed-block">
+            <span class="veh-speed-num" id="veh-speed">0</span>
+            <span class="veh-speed-unit">KM/H</span>
+          </div>
+          <div class="veh-gear-badge" id="veh-gear">N</div>
+        </div>
+        <div class="veh-bars">
+          <div class="veh-bar-row">
+            <span class="veh-bar-label">RPM</span>
+            <div class="veh-bar-track"><div class="veh-bar-fill rpm" id="veh-rpm-fill" style="width:12%"></div></div>
+          </div>
+          <div class="veh-bar-row">
+            <span class="veh-bar-label" id="veh-nitro-label">NOS</span>
+            <div class="veh-bar-track"><div class="veh-bar-fill nitro" id="veh-nitro-fill" style="width:100%"></div></div>
+          </div>
+          <div class="veh-bar-row">
+            <span class="veh-bar-label">HULL</span>
+            <div class="veh-bar-track"><div class="veh-bar-fill hull" id="veh-hp-fill" style="width:100%"></div></div>
+            <span class="veh-bar-val" id="veh-hp-text">100%</span>
+          </div>
+        </div>
+        <div class="veh-damage-alert" id="veh-damage-alert"></div>
+        <div class="veh-chips">
+          <span class="veh-chip chip-siren" id="veh-chip-siren">SIREN</span>
+          <span class="veh-chip chip-vtol" id="veh-chip-vtol">VTOL</span>
+          <span class="veh-chip chip-gear" id="veh-chip-gear">GEAR DN</span>
+          <span class="veh-chip chip-alt" id="veh-chip-alt">ALT 0m</span>
+          <span class="veh-chip chip-thr" id="veh-chip-thr">THR 0%</span>
+          <span class="veh-chip chip-abs" id="veh-chip-abs">ABS</span>
+          <span class="veh-chip chip-drift" id="veh-chip-drift">DRIFT</span>
+          <span class="veh-chip chip-armed" id="veh-chip-armed">ARMED</span>
+        </div>
+      </div>
+
       <div class="district-badge" id="hud-district-badge">
         <div class="district-name" id="hud-district-name">FINANCIAL DISTRICT</div>
         <div class="district-sub" id="hud-district-sub">Downtown Skyline · Market St</div>
       </div>
 
       <div class="hud-bottom">
-        <div class="controls-bar">
+        <div class="controls-bar" id="hud-controls-bar">
           <span><kbd>WASD</kbd> Move</span>
           <span><kbd>Shift</kbd> Sprint</span>
           <span><kbd>Space</kbd> Jump</span>
+          <span><kbd>E</kbd> Enter</span>
           <span><kbd>Tab</kbd> Weapons</span>
           <span><kbd>LMB</kbd>/<kbd>RMB</kbd> Fire/Aim</span>
           <span><kbd>G</kbd> God Mode</span>
-          <span><kbd>R</kbd> Ragdoll</span>
+          <span><kbd>T</kbd> Train</span>
           <span><kbd>F1</kbd> Sandbox</span>
         </div>
         <div class="coords-pill" id="hud-coords">X 0 · Y 0 · Z 0</div>
@@ -413,12 +494,12 @@ export class Phase1Hud {
     this.menuRoot.innerHTML = `
       <div class="title-overlay" id="title-overlay">
         <div class="title-card">
-          <div class="title-kicker">THREE.JS · RAPIER3D · PHASE 3 SANDBOX</div>
+          <div class="title-kicker">THREE.JS · RAPIER3D · PHASE 4 ALL VEHICLES</div>
           <h1 class="title-heading">SAN SOLIS</h1>
           <p class="title-sub">
-            Open-world San Francisco coastal metropolis with third-person character locomotion,
-            8-weapon arsenal with radial wheel, sniper optics, RPG &amp; C4 explosions, ragdoll physics,
-            God Mode sandbox, and a 32-vehicle instant spawner.
+            Open-world San Francisco coastal metropolis with 32 drivable &amp; flyable vehicles
+            (ground cars, supersonic jets, VTOL, attack heli, tank, Humvee &amp; boats),
+            rideable looping train, 8-weapon radial arsenal, and God Mode sandbox.
           </p>
           <div class="title-districts">
             <span>Golden Gate Bridge</span>
@@ -428,10 +509,11 @@ export class Phase1Hud {
             <span>Painted Ladies Hills</span>
             <span>SFO Intl Airport</span>
             <span>Container Port</span>
-            <span>Marin Military Bluffs</span>
+            <span>Fort Solis Air Base</span>
+            <span>Marin &amp; Wine Country</span>
           </div>
           <button class="play-btn" id="btn-play">ENTER SANDBOX</button>
-          <div class="title-hint">WASD to move · Hold Tab for Weapon Wheel · Press F1 for God Mode &amp; 32-Vehicle Spawner</div>
+          <div class="title-hint">WASD to move · Press E to enter vehicles or train · Tab for Weapons · F1 for 32-Vehicle Spawner</div>
         </div>
       </div>
     `;
@@ -469,6 +551,32 @@ export class Phase1Hud {
     this.elWeaponCat = document.getElementById('hud-weapon-cat')!;
     this.elWeaponAmmo = document.getElementById('hud-weapon-ammo')!;
     this.elStickyCount = document.getElementById('hud-sticky-count')!;
+    this.elWeaponPill = document.getElementById('hud-weapon-pill')!;
+    this.elControlsBar = document.getElementById('hud-controls-bar')!;
+
+    this.elInteractPrompt = document.getElementById('hud-interact-prompt')!;
+    this.elInteractPrefix = document.getElementById('hud-interact-prefix')!;
+    this.elInteractKey = document.getElementById('hud-interact-key')!;
+    this.elInteractText = document.getElementById('hud-interact-text')!;
+    this.elVehicleHud = document.getElementById('vehicle-hud')!;
+    this.elVehName = document.getElementById('veh-name')!;
+    this.elVehCam = document.getElementById('veh-cam')!;
+    this.elVehSpeed = document.getElementById('veh-speed')!;
+    this.elVehGear = document.getElementById('veh-gear')!;
+    this.elVehRpmFill = document.getElementById('veh-rpm-fill')!;
+    this.elVehNitroLabel = document.getElementById('veh-nitro-label')!;
+    this.elVehNitroFill = document.getElementById('veh-nitro-fill')!;
+    this.elVehHpFill = document.getElementById('veh-hp-fill')!;
+    this.elVehHpText = document.getElementById('veh-hp-text')!;
+    this.elVehDamageAlert = document.getElementById('veh-damage-alert')!;
+    this.elVehChipSiren = document.getElementById('veh-chip-siren')!;
+    this.elVehChipVtol = document.getElementById('veh-chip-vtol')!;
+    this.elVehChipGear = document.getElementById('veh-chip-gear')!;
+    this.elVehChipAbs = document.getElementById('veh-chip-abs')!;
+    this.elVehChipDrift = document.getElementById('veh-chip-drift')!;
+    this.elVehChipAlt = document.getElementById('veh-chip-alt')!;
+    this.elVehChipThr = document.getElementById('veh-chip-thr')!;
+    this.elVehChipArmed = document.getElementById('veh-chip-armed')!;
 
     this.hudRoot.querySelectorAll<HTMLButtonElement>('[data-weather]').forEach((btn) => {
       this.weatherBtns.set(btn.dataset.weather as WeatherType, btn);
@@ -700,25 +808,144 @@ export class Phase1Hud {
     this.elFlyCamToggle.checked = enabled;
   }
 
+  private updateControlsBar(mode: string): void {
+    if (mode === this.lastControlsMode) return;
+    this.lastControlsMode = mode;
+    let html: string;
+    switch (mode) {
+      case 'ground_siren':
+        html =
+          '<span><kbd>WASD</kbd> Drive</span>' +
+          '<span><kbd>Space</kbd> Drift</span>' +
+          '<span><kbd>Shift</kbd> Nitro</span>' +
+          '<span><kbd>H</kbd>/<kbd>Q</kbd> Siren</span>' +
+          '<span><kbd>L</kbd> Lights</span>' +
+          '<span><kbd>V</kbd> Camera</span>' +
+          '<span><kbd>E</kbd> Exit</span>' +
+          '<span><kbd>F1</kbd> Sandbox</span>';
+        break;
+      case 'ground':
+        html =
+          '<span><kbd>WASD</kbd> Drive</span>' +
+          '<span><kbd>Space</kbd> Drift</span>' +
+          '<span><kbd>Shift</kbd> Nitro</span>' +
+          '<span><kbd>L</kbd> Lights</span>' +
+          '<span><kbd>V</kbd> Camera</span>' +
+          '<span><kbd>E</kbd> Exit</span>' +
+          '<span><kbd>F1</kbd> Sandbox</span>';
+        break;
+      case 'aircraft_vtol':
+        html =
+          '<span><kbd>W</kbd>/<kbd>S</kbd> Thr/Lift</span>' +
+          '<span><kbd>A</kbd>/<kbd>D</kbd> Yaw</span>' +
+          '<span><kbd>Arrows</kbd>/Mouse Pitch &amp; Roll</span>' +
+          '<span><kbd>Shift</kbd> Afterburner</span>' +
+          '<span><kbd>H</kbd> VTOL</span>' +
+          '<span><kbd>G</kbd> Gear</span>' +
+          '<span><kbd>LMB</kbd>/<kbd>RMB</kbd> Weapons</span>' +
+          '<span><kbd>V</kbd> Cam</span>' +
+          '<span><kbd>E</kbd> Exit</span>';
+        break;
+      case 'aircraft_armed':
+        html =
+          '<span><kbd>W</kbd>/<kbd>S</kbd> Throttle</span>' +
+          '<span><kbd>A</kbd>/<kbd>D</kbd> Yaw</span>' +
+          '<span><kbd>Arrows</kbd>/Mouse Pitch &amp; Roll</span>' +
+          '<span><kbd>Shift</kbd> Afterburner</span>' +
+          '<span><kbd>G</kbd> Gear</span>' +
+          '<span><kbd>LMB</kbd>/<kbd>RMB</kbd> Weapons</span>' +
+          '<span><kbd>V</kbd> Cam</span>' +
+          '<span><kbd>E</kbd> Exit</span>';
+        break;
+      case 'aircraft':
+        html =
+          '<span><kbd>W</kbd>/<kbd>S</kbd> Throttle</span>' +
+          '<span><kbd>A</kbd>/<kbd>D</kbd> Yaw</span>' +
+          '<span><kbd>Arrows</kbd>/Mouse Pitch &amp; Roll</span>' +
+          '<span><kbd>Shift</kbd> Boost</span>' +
+          '<span><kbd>G</kbd> Gear</span>' +
+          '<span><kbd>V</kbd> Camera</span>' +
+          '<span><kbd>E</kbd> Exit</span>' +
+          '<span><kbd>F1</kbd> Sandbox</span>';
+        break;
+      case 'military':
+        html =
+          '<span><kbd>WASD</kbd> Drive</span>' +
+          '<span>Mouse Aim Turret</span>' +
+          '<span><kbd>LMB</kbd> Fire</span>' +
+          '<span><kbd>Shift</kbd> Boost</span>' +
+          '<span><kbd>Space</kbd> Brake</span>' +
+          '<span><kbd>L</kbd> Lights</span>' +
+          '<span><kbd>V</kbd> Camera</span>' +
+          '<span><kbd>E</kbd> Exit</span>';
+        break;
+      case 'boat':
+        html =
+          '<span><kbd>WASD</kbd> Throttle/Steer</span>' +
+          '<span><kbd>Shift</kbd> Boost</span>' +
+          '<span><kbd>Space</kbd> Brake</span>' +
+          '<span><kbd>L</kbd> Lights</span>' +
+          '<span><kbd>V</kbd> Camera</span>' +
+          '<span><kbd>E</kbd> Exit</span>' +
+          '<span><kbd>F1</kbd> Sandbox</span>';
+        break;
+      case 'train':
+        html =
+          '<span><kbd>V</kbd> Roof/Interior View</span>' +
+          '<span><kbd>E</kbd>/<kbd>T</kbd> Exit Train</span>' +
+          '<span><kbd>F1</kbd> Sandbox</span>';
+        break;
+      case 'flycam':
+        html =
+          '<span><kbd>WASD</kbd> Fly</span>' +
+          '<span><kbd>E</kbd>/<kbd>Q</kbd> Up/Down</span>' +
+          '<span><kbd>Shift</kbd> Turbo</span>' +
+          '<span>Scroll Speed</span>' +
+          '<span><kbd>LMB</kbd> Fire</span>' +
+          '<span><kbd>F1</kbd> Sandbox</span>';
+        break;
+      default:
+        html =
+          '<span><kbd>WASD</kbd> Move</span>' +
+          '<span><kbd>Shift</kbd> Sprint</span>' +
+          '<span><kbd>Space</kbd> Jump</span>' +
+          '<span><kbd>E</kbd> Enter</span>' +
+          '<span><kbd>Tab</kbd> Weapons</span>' +
+          '<span><kbd>LMB</kbd>/<kbd>RMB</kbd> Fire/Aim</span>' +
+          '<span><kbd>G</kbd> God Mode</span>' +
+          '<span><kbd>T</kbd> Train</span>' +
+          '<span><kbd>F1</kbd> Sandbox</span>';
+        break;
+    }
+    this.elControlsBar.innerHTML = html;
+  }
+
   public update(dt: number, data: HudUpdateData): void {
+    const veh = data.vehicle;
+    const inVehicle = Boolean(veh?.inVehicle);
+    const ridingTrain = Boolean(data.ridingTrain);
+
     this.elClock.textContent = formatClock(data.env.timeOfDay);
     this.elWeather.textContent = data.env.weather === 'wet' ? 'WET ROADS' : data.env.weather.toUpperCase();
     this.elFps.textContent = `${Math.round(data.fps)} FPS`;
-    this.elCoords.textContent = `X ${Math.round(data.pos.x)} · Y ${Math.round(data.pos.y)} · Z ${Math.round(data.pos.z)} · ${Math.round(data.speed)} m/s`;
+    const speedReadout = inVehicle && veh ? `${Math.round(veh.speedKmh)} km/h` : `${Math.round(data.speed)} m/s`;
+    this.elCoords.textContent = `X ${Math.round(data.pos.x)} · Y ${Math.round(data.pos.y)} · Z ${Math.round(data.pos.z)} · ${speedReadout}`;
     this.elProps.textContent = `${data.destroyed} / ${data.totalProps}`;
     this.elStats.textContent = `Draw calls: ${data.drawCalls} · Tris: ${(data.triangles / 1000).toFixed(0)}k · Wetness: ${Math.round(data.env.wetness * 100)}%`;
 
-    // Crosshair target label
-    if (data.hoverLabel) {
+    // Crosshair target label & visibility (keep reticle for armed vehicles, hide for unarmed driving/train)
+    if (data.hoverLabel && !inVehicle && !ridingTrain) {
       this.elCrosshair.classList.add('targeted');
       this.elCrosshairLabel.textContent = data.hoverLabel;
     } else {
       this.elCrosshair.classList.remove('targeted');
       this.elCrosshairLabel.textContent = '';
     }
+    const hideCrosshair = ridingTrain || (inVehicle && !veh?.hasWeapons);
+    this.elCrosshair.classList.toggle('vehicle-hidden', hideCrosshair);
 
     // Sniper Scope overlay
-    const scoped = Boolean(data.scoped);
+    const scoped = Boolean(data.scoped) && !inVehicle && !ridingTrain;
     this.elSniperScope.classList.toggle('active', scoped);
     this.elCrosshair.classList.toggle('scoped-hidden', scoped);
 
@@ -751,6 +978,8 @@ export class Phase1Hud {
 
     let stateLabel = '';
     if (data.flyCamMode) stateLabel = 'FLY-CAM';
+    else if (ridingTrain) stateLabel = data.trainView === 'interior' ? 'TRAIN · INTERIOR' : 'TRAIN · ROOF';
+    else if (inVehicle && veh) stateLabel = veh.domain === 'aircraft' ? 'IN FLIGHT' : veh.domain === 'boat' ? 'AT HELM' : 'DRIVING';
     else if (data.isRagdoll) stateLabel = 'RAGDOLL';
     else if (data.isSwimming) stateLabel = 'SWIMMING';
     if (stateLabel) {
@@ -760,7 +989,8 @@ export class Phase1Hud {
       this.elStatePill.classList.remove('visible');
     }
 
-    // Active Weapon pill
+    // Active Weapon pill (hidden while piloting/driving a vehicle or riding train)
+    this.elWeaponPill.classList.toggle('hidden-in-vehicle', inVehicle || ridingTrain);
     if (data.weapon) {
       this.elWeaponName.textContent = data.weapon.name;
       this.elWeaponCat.textContent = data.weapon.category;
@@ -774,6 +1004,123 @@ export class Phase1Hud {
       this.elStickyCount.textContent = '';
       this.elStickyCount.classList.remove('visible');
     }
+
+    // Phase 4 Interact Prompt pill
+    const prompt = this.started && !this.panelOpen ? (data.interactPrompt ?? '') : '';
+    if (prompt !== this.lastInteractPrompt) {
+      this.lastInteractPrompt = prompt;
+      if (prompt) {
+        const pressMatch = /^Press\s+([A-Z0-9]+)\s+(.*)$/i.exec(prompt);
+        const bracketMatch = /^\[([A-Z0-9]+)\]\s+(.*)$/i.exec(prompt);
+        if (pressMatch) {
+          this.elInteractPrefix.textContent = 'Press';
+          this.elInteractPrefix.style.display = '';
+          this.elInteractKey.textContent = pressMatch[1].toUpperCase();
+          this.elInteractKey.style.display = '';
+          this.elInteractText.textContent = pressMatch[2];
+        } else if (bracketMatch) {
+          this.elInteractPrefix.style.display = 'none';
+          this.elInteractKey.textContent = bracketMatch[1].toUpperCase();
+          this.elInteractKey.style.display = '';
+          this.elInteractText.textContent = bracketMatch[2];
+        } else {
+          this.elInteractPrefix.style.display = 'none';
+          this.elInteractKey.style.display = 'none';
+          this.elInteractText.textContent = prompt;
+        }
+        this.elInteractPrompt.classList.add('visible');
+      } else {
+        this.elInteractPrompt.classList.remove('visible');
+      }
+    }
+
+    // Phase 4 Vehicle Telemetry Cluster (bottom-right)
+    this.elVehicleHud.classList.toggle('visible', inVehicle);
+    this.elDistrictBadge.classList.toggle('vehicle-active', inVehicle);
+    if (inVehicle && veh) {
+      this.elVehName.textContent = veh.name.toUpperCase();
+      this.elVehCam.textContent = veh.cameraMode.toUpperCase();
+      this.elVehSpeed.textContent = String(Math.round(Math.max(0, veh.speedKmh)));
+      this.elVehGear.textContent = veh.gear;
+      this.elVehGear.classList.toggle('reverse', veh.gear === 'R');
+
+      const rpmPct = Math.max(0, Math.min(100, veh.rpm * 100));
+      this.elVehRpmFill.style.width = `${rpmPct.toFixed(1)}%`;
+      this.elVehRpmFill.classList.toggle('redline', veh.rpm >= 0.85);
+
+      const isAir = veh.domain === 'aircraft';
+      this.elVehNitroLabel.textContent = isAir ? 'AB' : 'NOS';
+      const nitroPct = Math.max(0, Math.min(100, veh.nitro * 100));
+      this.elVehNitroFill.style.width = `${nitroPct.toFixed(1)}%`;
+      this.elVehNitroFill.classList.toggle('boosting', veh.isBoosting);
+
+      const hpPct = Math.max(0, Math.min(100, veh.healthPct));
+      this.elVehHpFill.style.width = `${hpPct.toFixed(0)}%`;
+      this.elVehHpFill.classList.toggle('warn', !veh.isDestroyed && hpPct <= 60 && hpPct > 30);
+      this.elVehHpFill.classList.toggle('low', veh.isDestroyed || hpPct <= 30);
+      this.elVehHpText.textContent = veh.isDestroyed ? '0%' : `${Math.round(hpPct)}%`;
+
+      const stage = veh.isDestroyed ? 'wreck' : veh.damageStage;
+      if (stage === 'wreck') {
+        this.elVehDamageAlert.textContent = 'WRECKED';
+        this.elVehDamageAlert.className = 'veh-damage-alert visible stage-wreck';
+      } else if (stage === 'fire') {
+        this.elVehDamageAlert.textContent = 'ON FIRE — BAIL OUT!';
+        this.elVehDamageAlert.className = 'veh-damage-alert visible stage-fire';
+      } else if (stage === 'smoke') {
+        this.elVehDamageAlert.textContent = 'ENGINE SMOKING';
+        this.elVehDamageAlert.className = 'veh-damage-alert visible stage-smoke';
+      } else {
+        this.elVehDamageAlert.textContent = '';
+        this.elVehDamageAlert.className = 'veh-damage-alert';
+      }
+      this.elVehicleHud.classList.toggle('stage-fire-border', stage === 'fire');
+      this.elVehicleHud.classList.toggle('stage-wreck-border', stage === 'wreck');
+
+      this.elVehChipSiren.classList.toggle('shown', veh.hasSiren);
+      this.elVehChipSiren.classList.toggle('active', veh.hasSiren && veh.sirenOn);
+
+      this.elVehChipVtol.classList.toggle('shown', veh.isVtol);
+      this.elVehChipVtol.classList.toggle('active', veh.isVtol && veh.vtolMode);
+
+      this.elVehChipGear.classList.toggle('shown', isAir);
+      if (isAir) {
+        this.elVehChipGear.textContent = veh.gearDown ? 'GEAR DN' : 'GEAR UP';
+        this.elVehChipGear.classList.toggle('active', !veh.gearDown);
+      }
+
+      this.elVehChipAlt.classList.toggle('shown', isAir);
+      if (isAir) this.elVehChipAlt.textContent = `ALT ${Math.round(Math.max(0, veh.altitudeM))}m`;
+
+      this.elVehChipThr.classList.toggle('shown', isAir);
+      if (isAir) this.elVehChipThr.textContent = `THR ${Math.round(Math.max(0, Math.min(1, veh.airThrottle)) * 100)}%`;
+
+      this.elVehChipAbs.classList.toggle('shown', veh.isAbs);
+      this.elVehChipAbs.classList.toggle('active', veh.isAbs);
+
+      this.elVehChipDrift.classList.toggle('shown', veh.isDrifting);
+      this.elVehChipDrift.classList.toggle('active', veh.isDrifting);
+
+      this.elVehChipArmed.classList.toggle('shown', veh.hasWeapons);
+      this.elVehChipArmed.classList.toggle('active', veh.hasWeapons);
+    }
+
+    // Dynamic bottom controls bar
+    let ctrlMode = 'foot';
+    if (data.flyCamMode) ctrlMode = 'flycam';
+    else if (ridingTrain) ctrlMode = 'train';
+    else if (inVehicle && veh) {
+      if (veh.domain === 'aircraft') {
+        ctrlMode = veh.isVtol ? 'aircraft_vtol' : veh.hasWeapons ? 'aircraft_armed' : 'aircraft';
+      } else if (veh.domain === 'military') {
+        ctrlMode = 'military';
+      } else if (veh.domain === 'boat') {
+        ctrlMode = 'boat';
+      } else {
+        ctrlMode = veh.hasSiren ? 'ground_siren' : 'ground';
+      }
+    }
+    this.updateControlsBar(ctrlMode);
 
     if (this.toastTimer > 0) {
       this.toastTimer -= dt;

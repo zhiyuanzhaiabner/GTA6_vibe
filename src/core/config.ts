@@ -12,7 +12,7 @@ export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsSettings> = {
     shadowMapSize: 1024,
     anisotropy: 2,
     ssaoScale: 0.4,
-    propDrawDist: 140,
+    propDrawDist: 165,
   },
   medium: {
     preset: 'medium',
@@ -25,7 +25,7 @@ export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsSettings> = {
     shadowMapSize: 1536,
     anisotropy: 4,
     ssaoScale: 0.5,
-    propDrawDist: 210,
+    propDrawDist: 260,
   },
   high: {
     preset: 'high',
@@ -38,7 +38,7 @@ export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsSettings> = {
     shadowMapSize: 2048,
     anisotropy: 8,
     ssaoScale: 0.75,
-    propDrawDist: 300,
+    propDrawDist: 390,
   },
   ultra: {
     preset: 'ultra',
@@ -51,53 +51,58 @@ export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsSettings> = {
     shadowMapSize: 4096,
     anisotropy: 16,
     ssaoScale: 1.0,
-    propDrawDist: 460,
+    propDrawDist: 600,
   },
 };
 
 export const WORLD = {
-  // 4-5x Expanded San Francisco Peninsula Grid (8x8 blocks = 768m x 768m urban core + bay/hubs ~2600m)
-  BLOCK_STRIDE: 96,
+  // Phase 4.5 2x Expanded San Francisco Peninsula Grid (12x12 varied-width blocks = 1536m x 1536m urban core)
+  BLOCK_STRIDE: 128,
   ROAD_WIDTH: 16,
-  BOULEVARD_WIDTH: 24, // Market St (Z=0) & Embarcadero (X=±384)
-  SIDEWALK_WIDTH: 5.0,
+  BOULEVARD_WIDTH: 26, // Market St (Z=0) & outer perimeter boulevards (±768)
+  SIDEWALK_WIDTH: 5.5,
   SIDEWALK_HEIGHT: 0.16,
-  LOT_SIZE: 68, // buildable interior inside each block
-  ROAD_COORDS: [-384, -288, -192, -96, 0, 96, 192, 288, 384] as const,
-  CITY_MIN: -396,
-  CITY_MAX: 396,
+  LOT_SIZE: 96, // buildable interior inside each block
+  ROAD_COORDS: [-768, -632, -504, -376, -248, -128, 0, 124, 252, 384, 512, 640, 768] as const,
+  CITY_MIN: -784,
+  CITY_MAX: 784,
   // Western Ocean Beach
-  BEACH_BOARDWALK_X: -404,
-  BEACH_WATERLINE_X: -468,
+  BEACH_BOARDWALK_X: -796,
+  BEACH_WATERLINE_X: -910,
   OCEAN_LEVEL: -1.3,
   // Golden Gate Strait & Bridge (North of SF peninsula)
   BRIDGE_X: 0,
-  BRIDGE_SOUTH_Z: -384,
-  BRIDGE_NORTH_Z: -944,
-  BRIDGE_DECK_Y: 36,
+  BRIDGE_SOUTH_Z: -768,
+  BRIDGE_NORTH_Z: -1888,
+  BRIDGE_DECK_Y: 44,
   // Northern Marin Military Base Bluffs
-  MILITARY_BASE_Y: 28,
-  MILITARY_MIN_X: -220,
-  MILITARY_MAX_X: 340,
-  MILITARY_MIN_Z: -1340,
-  MILITARY_MAX_Z: -944,
+  MILITARY_BASE_Y: 32,
+  MILITARY_MIN_X: -320,
+  MILITARY_MAX_X: 680,
+  MILITARY_MIN_Z: -2680,
+  MILITARY_MAX_Z: -1888,
+  // Marin & Wine Country (North of Fort Solis / Marin Headlands)
+  COUNTRYSIDE_MIN_X: -2400,
+  COUNTRYSIDE_MAX_X: 2400,
+  COUNTRYSIDE_MIN_Z: -4400,
+  COUNTRYSIDE_MAX_Z: -2680,
   // SFO International Airport (SW Bay Peninsula)
-  AIRPORT_MIN_X: -1060,
-  AIRPORT_MAX_X: -450,
-  AIRPORT_MIN_Z: 540,
-  AIRPORT_MAX_Z: 1080,
+  AIRPORT_MIN_X: -2120,
+  AIRPORT_MAX_X: -880,
+  AIRPORT_MIN_Z: 1020,
+  AIRPORT_MAX_Z: 2120,
   // Container Shipping Port (SE Bay Waterfront)
-  PORT_MIN_X: 240,
-  PORT_MAX_X: 880,
-  PORT_MIN_Z: 440,
-  PORT_MAX_Z: 940,
+  PORT_MIN_X: 460,
+  PORT_MAX_X: 1740,
+  PORT_MIN_Z: 880,
+  PORT_MAX_Z: 1860,
   // Legacy aliases kept for compatibility
-  DOCKS_START_Z: 440,
-  DOCKS_END_Z: 940,
-  HIGHWAY_X: 432,
-  HIGHWAY_Y: 10.5,
-  HIGHWAY_WIDTH: 22,
-  HILLS_START_Z: -400,
+  DOCKS_START_Z: 880,
+  DOCKS_END_Z: 1860,
+  HIGHWAY_X: 836,
+  HIGHWAY_Y: 11.5,
+  HIGHWAY_WIDTH: 24,
+  HILLS_START_Z: -784,
   GRAVITY: -24.0, // snappy GTA-like gravity (slightly punchier than -9.81)
   FIXED_DT: 1 / 60,
   MAX_FRAME_DT: 0.05,

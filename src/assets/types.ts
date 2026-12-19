@@ -50,6 +50,8 @@ export type AssetCategory = 'vehicles' | 'aircraft' | 'military' | 'boats' | 'ch
 
 export interface AssetPivots {
   wheels: Record<string, THREE.Object3D>;
+  doors: Record<string, THREE.Object3D>;
+  windows: THREE.Mesh[];
   turret?: THREE.Object3D;
   cannonBarrel?: THREE.Object3D;
   propellers: THREE.Object3D[];
@@ -119,6 +121,8 @@ export interface AvailableModelsRegistry {
 export function createEmptyPivots(): AssetPivots {
   return {
     wheels: {},
+    doors: {},
+    windows: [],
     propellers: [],
     afterburners: [],
     headlights: [],

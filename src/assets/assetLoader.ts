@@ -57,12 +57,20 @@ export function extractAssetPivots(root: THREE.Object3D): AssetPivots {
   const pivots = createEmptyPivots();
 
   root.traverse((obj) => {
-    if (!obj.name) return;
-    const rawName = obj.name;
-    const norm = normalizeNodeName(rawName);
+    const rawName = obj.name || '';
+    const norm = rawName ? normalizeNodeName(rawName) : '';
+    const isMesh = Boolean((obj as THREE.Mesh).isMesh);
+
+    if (isMesh && (norm.startsWith('Window_') || obj.userData?.shatterableGlass === true)) {
+      pivots.windows.push(obj as THREE.Mesh);
+      return;
+    }
+    if (!norm) return;
 
     if (STANDARD_WHEEL_NAMES.has(norm) || norm.startsWith('Wheel_')) {
       pivots.wheels[norm] = obj;
+    } else if (norm.startsWith('Door_')) {
+      pivots.doors[norm] = obj;
     } else if (norm === 'Turret') {
       pivots.turret = obj;
     } else if (norm === 'Cannon_Barrel') {

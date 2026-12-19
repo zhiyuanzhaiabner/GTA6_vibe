@@ -5,7 +5,18 @@ import type { InputManager } from '../core/input';
 import { PhysicsWorld, RAPIER } from '../core/physics';
 import type { GodModeState, WeaponId, WeaponSpec } from '../core/types';
 import type { VfxSystem } from '../graphics/vfx';
+import type { VehicleInstance } from '../vehicles/vehicleTypes';
 import type { DestructibleManager, DestructibleProp } from '../world/destructibles';
+
+export type VehicleHitHandler = (
+  vehicle: VehicleInstance,
+  point: THREE.Vector3,
+  normal: THREE.Vector3,
+  damage: number,
+  dir: THREE.Vector3,
+  impulse: number,
+  rayOrigin: THREE.Vector3
+) => void;
 
 export interface WeaponHudState {
   weapon: WeaponSpec;
@@ -107,6 +118,9 @@ export class WeaponSystem {
   private stickies: ActiveSticky[] = [];
   private pendingDetonations: PendingDetonation[] = [];
 
+  // Optional callback routing hitscan vehicle hits to VehicleManager (avoids circular imports)
+  private vehicleHitHandler: VehicleHitHandler | null = null;
+
   // Raycast filter: hit everything except player capsule
   private readonly rayFilterGroups = makeCollisionGroups(
     0xffff,
@@ -182,6 +196,10 @@ export class WeaponSystem {
     this.weaponRigGroup.name = 'WeaponRig';
     this.buildHeldWeaponMeshes();
     this.updateHeldVisibility();
+  }
+
+  public setVehicleHitHandler(cb: VehicleHitHandler | null): void {
+    this.vehicleHitHandler = cb;
   }
 
   public attachToMount(mount: THREE.Group): void {
@@ -459,57 +477,71 @@ export class WeaponSystem {
     tag: { kind: string; id: string; object?: unknown; material?: string } | undefined
   ): boolean {
     let hitTarget = false;
+    let handledByVehicle = false;
+    let skipStaticDecal = false;
 
-    // 1. Destructible props (hydrants, glass, streetlamps, barrels, crates, gates)
+    // 1. Destructible props (hydrants, storefront glass, streetlamps, barrels, crates, indoor props, gates)
     if (tag?.kind === 'destructible') {
       const prop =
         (tag.object as DestructibleProp | undefined) ?? this.destructibles.getPropById(tag.id);
       if (prop) {
         const impulseMag = Math.max(220, spec.impulse * 16);
-        if (!prop.destroyed && prop.health <= spec.damage) {
-          this.destructibles.destroyProp(prop, point, shotDir, impulseMag);
-        } else {
-          this.destructibles.damageProp(prop, spec.damage, point, shotDir, impulseMag);
+        const justDestroyed = this.destructibles.damageProp(prop, spec.damage, point, shotDir, impulseMag);
+        if (justDestroyed || prop.kind === 'glass' || prop.shatterOnHit || prop.destroyed) {
+          skipStaticDecal = true;
         }
         hitTarget = true;
       }
-    } else if (tag?.kind === 'vehicle' || tag?.kind === 'traffic' || tag?.kind === 'pedestrian') {
+    } else if (tag?.kind === 'vehicle') {
+      hitTarget = true;
+      const veh = tag.object as VehicleInstance | undefined;
+      if (veh && this.vehicleHitHandler) {
+        this.vehicleHitHandler(veh, point, normal, spec.damage, shotDir, spec.impulse, this.tmpCamPos);
+        handledByVehicle = true;
+      }
+    } else if (tag?.kind === 'traffic' || tag?.kind === 'pedestrian') {
       hitTarget = true;
     }
 
-    // 2. Apply physical impulse to any dynamic Rapier rigid body
-    const collider = this.physics.world.getCollider(colliderHandle);
-    const body = collider?.parent();
-    if (body && body.isDynamic()) {
-      body.wakeUp();
-      const impScale = spec.impulse * 14;
-      body.applyImpulseAtPoint(
-        {
-          x: shotDir.x * impScale,
-          y: (shotDir.y + 0.15) * impScale,
-          z: shotDir.z * impScale,
-        },
-        { x: point.x, y: point.y, z: point.z },
-        true
-      );
-      hitTarget = true;
+    // 2. Apply physical impulse to any dynamic Rapier rigid body (skip duplicate if VehicleManager handled it)
+    if (!handledByVehicle) {
+      const collider = this.physics.world.getCollider(colliderHandle);
+      const body = collider?.parent();
+      if (body && body.isDynamic()) {
+        body.wakeUp();
+        const impScale = spec.impulse * 14;
+        body.applyImpulseAtPoint(
+          {
+            x: shotDir.x * impScale,
+            y: (shotDir.y + 0.15) * impScale,
+            z: shotDir.z * impScale,
+          },
+          { x: point.x, y: point.y, z: point.z },
+          true
+        );
+        hitTarget = true;
+      }
     }
 
-    // 3. Impact decals & sparks
-    const mat = tag?.material;
-    if (mat !== 'water' && mat !== 'glass' && mat !== 'flesh') {
-      const decalScale = spec.id === 'sniper' ? 1.45 : spec.id === 'shotgun' ? 0.72 : 1.0;
-      this.vfx.spawnBulletDecal(point, normal, decalScale);
-    }
+    // 3. Impact decals & sparks (VehicleManager owns attached local-space bullet holes & glass bursts)
+    if (!handledByVehicle) {
+      const mat = tag?.material;
+      if (!skipStaticDecal && mat !== 'water' && mat !== 'glass' && mat !== 'flesh') {
+        const decalScale = spec.id === 'sniper' ? 1.45 : spec.id === 'shotgun' ? 0.72 : 1.0;
+        this.vfx.spawnBulletDecal(point, normal, decalScale);
+      }
 
-    const sparkCount = spec.id === 'shotgun' ? 4 : spec.id === 'sniper' ? 14 : 8;
-    const sparkColor =
-      mat === 'metal' || tag?.kind === 'vehicle'
-        ? 0xffd275
-        : mat === 'wood'
-          ? 0xd6a56e
-          : 0xffe4a8;
-    this.vfx.spawnSparks(point, normal, sparkCount, sparkColor);
+      if (mat !== 'glass') {
+        const sparkCount = spec.id === 'shotgun' ? 4 : spec.id === 'sniper' ? 14 : 8;
+        const sparkColor =
+          mat === 'metal' || tag?.kind === 'vehicle'
+            ? 0xffd275
+            : mat === 'wood'
+              ? 0xd6a56e
+              : 0xffe4a8;
+        this.vfx.spawnSparks(point, normal, sparkCount, sparkColor);
+      }
+    }
 
     return hitTarget;
   }
@@ -678,7 +710,7 @@ export class WeaponSystem {
 
   private triggerRocketExplosion(rocket: ActiveRocket, point: THREE.Vector3): void {
     this.scene.remove(rocket.mesh);
-    this.vfx.spawnScorch(point, rocket.radius * 0.36);
+    this.vfx.spawnGtaExplosion(point, rocket.radius);
     this.onExplosion(point.clone(), rocket.radius, rocket.force);
     this.hitmarkerAlpha = 1.0;
   }
@@ -792,7 +824,7 @@ export class WeaponSystem {
         .add(this.tmpVecA.set(t.x, t.y, t.z));
     }
     this.scene.remove(sticky.mesh);
-    this.vfx.spawnScorch(sticky.pos, sticky.radius * 0.36);
+    this.vfx.spawnGtaExplosion(sticky.pos, sticky.radius);
     this.onExplosion(sticky.pos.clone(), sticky.radius, sticky.force);
     this.hitmarkerAlpha = 1.0;
   }

@@ -79,6 +79,11 @@ export class PlayerController {
   private idleTime = 0;
   private jumpCooldown = 0;
   private ragdollTimer = 0;
+  private ragdollMinDuration = 0;
+  private ragdollAutoDuration = 3.8;
+  private isBailoutRagdoll = false;
+  private isDowned = false;
+  private respawnTimer = 0;
   private aimBlend = 0;
   private currentCamDist = CAM_NORMAL_DIST;
   private initialized = false;
@@ -197,6 +202,10 @@ export class PlayerController {
     // Maintain God Mode vitals
     if (godMode.enabled && godMode.infiniteHealth) {
       this.health = this.maxHealth;
+      if (this.isDowned) {
+        this.isDowned = false;
+        this.respawnTimer = 0;
+      }
     }
     if (godMode.enabled && godMode.infiniteStamina) {
       this.stamina = 100;
@@ -228,11 +237,28 @@ export class PlayerController {
       this.isSprinting = false;
       this.horizontalSpeed = Math.hypot(this.tmpVel.x, this.tmpVel.z);
 
-      // Space recovers immediately; God Mode auto-recovers cleanly at 1.6s
-      const spaceRecover = input.wasPressed('Space');
-      const autoRecover =
-        (godMode.enabled && this.ragdollTimer >= 1.6) || this.ragdollTimer >= 3.8;
-      if (spaceRecover || autoRecover) {
+      // Downed sandbox recovery: tumble for 2.4s then restore cleanly without soft-locking
+      let shouldRecover = false;
+      if (this.isDowned) {
+        this.respawnTimer -= clampedDt;
+        if (this.respawnTimer <= 0) {
+          this.isDowned = false;
+          this.respawnTimer = 0;
+          this.health = this.maxHealth;
+          this.stamina = 100;
+          shouldRecover = true;
+        }
+      } else {
+        const canManualRecover = this.ragdollTimer >= this.ragdollMinDuration;
+        const spaceRecover = canManualRecover && input.wasPressed('Space');
+        const autoLimit =
+          !this.isBailoutRagdoll && godMode.enabled
+            ? Math.min(this.ragdollAutoDuration, 1.6)
+            : this.ragdollAutoDuration;
+        shouldRecover = spaceRecover || this.ragdollTimer >= autoLimit;
+      }
+
+      if (shouldRecover) {
         this.recoverRagdoll();
       } else {
         // Apply water buoyancy even while ragdolled if player falls into the bay
@@ -745,10 +771,167 @@ export class PlayerController {
     return target;
   }
 
+  /**
+   * Applies damage to the player. Bypassed ONLY when `godMode.enabled && godMode.infiniteHealth`.
+   * Returns actual damage applied. On 0 HP, triggers a 2.4s ragdoll tumble and auto-recovers cleanly.
+   */
+  public applyDamage(amount: number, godMode: GodModeState): number {
+    if (!Number.isFinite(amount) || amount <= 0) return 0;
+    if (godMode.enabled && godMode.infiniteHealth) return 0;
+    if (this.isDowned) return 0;
+
+    const prev = this.health;
+    this.health = Math.max(0, this.health - amount);
+    const applied = prev - this.health;
+
+    if (this.health <= 0) {
+      this.isDowned = true;
+      this.respawnTimer = 2.4;
+      if (!this.isRagdoll) {
+        this.triggerRagdoll();
+      }
+      this.ragdollMinDuration = Math.max(this.ragdollMinDuration, 2.4);
+      this.ragdollAutoDuration = Math.max(this.ragdollAutoDuration, 2.4);
+    }
+    return applied;
+  }
+
+  /**
+   * Launches the player into a high-speed bailout ragdoll carrying the inherited vehicle velocity,
+   * locking manual recovery briefly during the tumble before recovering smoothly to feet.
+   */
+  public triggerBailoutRagdoll(
+    velocity: THREE.Vector3,
+    spinImpulse?: THREE.Vector3,
+    duration = 1.4
+  ): void {
+    if (!this.body) return;
+    const safeDur = THREE.MathUtils.clamp(Number.isFinite(duration) ? duration : 1.4, 0.7, 3.0);
+    this.isRagdoll = true;
+    this.isBailoutRagdoll = true;
+    this.ragdollTimer = 0;
+    this.ragdollMinDuration = Math.min(safeDur * 0.72, 1.55);
+    this.ragdollAutoDuration = safeDur;
+    this.isGrounded = false;
+    this.isSprinting = false;
+    this.isSwimming = false;
+
+    this.body.lockRotations(false, true);
+    this.body.setAngularDamping(0.35);
+    this.body.setLinearDamping(0.12);
+    this.body.wakeUp();
+
+    const vx = Number.isFinite(velocity.x) ? velocity.x : 0;
+    const vy = Number.isFinite(velocity.y) ? velocity.y : 2.0;
+    const vz = Number.isFinite(velocity.z) ? velocity.z : 0;
+    this.body.setLinvel({ x: vx, y: vy, z: vz }, true);
+
+    if (spinImpulse) {
+      this.body.applyTorqueImpulse(
+        {
+          x: Number.isFinite(spinImpulse.x) ? spinImpulse.x : 0,
+          y: Number.isFinite(spinImpulse.y) ? spinImpulse.y : 0,
+          z: Number.isFinite(spinImpulse.z) ? spinImpulse.z : 0,
+        },
+        true
+      );
+    } else {
+      this.body.applyTorqueImpulse({ x: 165, y: 65, z: -135 }, true);
+    }
+  }
+
+  /**
+   * Drives a lightweight procedural pose on the player's skeletal joints during vehicle entry
+   * or NPC carjacking pull-out sequences (pass `null` to restore normal upright animation).
+   */
+  public setDoorActionAnim(kind: 'enter' | 'carjack' | null, t = 0): void {
+    const j = this.joints;
+    if (!j) return;
+    const u = THREE.MathUtils.clamp(t, 0, 1);
+
+    if (kind === null) {
+      j.hips.position.y = HIPS_REST_Y;
+      j.hips.rotation.set(0, 0, 0);
+      j.spine.rotation.set(0, 0, 0);
+      j.head.rotation.set(0, 0, 0);
+      j.armL.rotation.set(0, 0, 0.06);
+      j.armR.rotation.set(0, 0, -0.06);
+      j.legL.rotation.set(0, 0, 0);
+      j.legR.rotation.set(0, 0, 0);
+      return;
+    }
+
+    if (kind === 'enter') {
+      if (u < 0.4) {
+        const p = u / 0.4;
+        const ease = p * p * (3 - 2 * p);
+        j.hips.position.y = HIPS_REST_Y;
+        j.hips.rotation.set(0, 0, 0);
+        j.spine.rotation.set(0.1 * ease, -0.22 * ease, 0);
+        j.head.rotation.set(0, 0.12 * ease, 0);
+        j.armR.rotation.set(-1.18 * ease, 0.24 * ease, -0.1);
+        j.armL.rotation.set(-0.25 * ease, 0, 0.14);
+        j.legL.rotation.set(0, 0, 0);
+        j.legR.rotation.set(0, 0, 0);
+      } else {
+        const p = (u - 0.4) / 0.6;
+        const stride = Math.sin(p * Math.PI);
+        j.hips.position.y = HIPS_REST_Y - 0.18 * p;
+        j.hips.rotation.set(0, 0, 0);
+        j.spine.rotation.set(0.1 + 0.22 * p, -0.22 * (1 - p), 0);
+        j.head.rotation.set(-0.14 * p, 0, 0);
+        j.armR.rotation.set(-1.18 * (1 - p * 0.55), 0.18, -0.1);
+        j.armL.rotation.set(-0.65 * p, -0.18 * p, 0.14);
+        j.legL.rotation.set(-0.82 * stride - 0.35 * p, 0, 0);
+        j.legR.rotation.set(0.45 * stride - 0.35 * p, 0, 0);
+      }
+      return;
+    }
+
+    // 'carjack': reach in & grab driver -> yank sideways out -> duck & board
+    if (u < 0.3) {
+      const p = u / 0.3;
+      const ease = p * p * (3 - 2 * p);
+      j.hips.position.y = HIPS_REST_Y - 0.06 * ease;
+      j.hips.rotation.set(0, 0, 0);
+      j.spine.rotation.set(0.32 * ease, -0.14 * ease, 0);
+      j.head.rotation.set(-0.15 * ease, 0, 0);
+      j.armL.rotation.set(-1.45 * ease, -0.28 * ease, 0.18);
+      j.armR.rotation.set(-1.52 * ease, 0.28 * ease, -0.18);
+      j.legL.rotation.set(-0.28 * ease, 0, 0);
+      j.legR.rotation.set(0.24 * ease, 0, 0);
+    } else if (u < 0.72) {
+      const p = (u - 0.3) / 0.42;
+      const pull = p * p * (3 - 2 * p);
+      j.hips.position.y = HIPS_REST_Y - 0.06 + 0.04 * pull;
+      j.hips.rotation.set(0, 0, -0.14 * pull);
+      j.spine.rotation.set(0.32 - 0.42 * pull, -0.14 + 0.92 * pull, -0.12 * pull);
+      j.head.rotation.set(0, -0.32 * pull, 0);
+      j.armL.rotation.set(-1.45 + 0.62 * pull, -0.28 - 0.25 * pull, 0.32 * pull + 0.12);
+      j.armR.rotation.set(-1.52 + 0.58 * pull, 0.28 + 0.15 * pull, -0.28 * pull - 0.12);
+      j.legL.rotation.set(-0.28 + 0.18 * pull, 0, 0);
+      j.legR.rotation.set(0.24 - 0.18 * pull, 0, 0);
+    } else {
+      const p = (u - 0.72) / 0.28;
+      const stride = Math.sin(p * Math.PI);
+      j.hips.position.y = HIPS_REST_Y - 0.02 - 0.18 * p;
+      j.hips.rotation.set(0, 0, -0.14 * (1 - p));
+      j.spine.rotation.set(-0.1 + 0.38 * p, 0.78 * (1 - p), -0.12 * (1 - p));
+      j.head.rotation.set(-0.15 * p, -0.32 * (1 - p), 0);
+      j.armL.rotation.set(-0.83 - 0.2 * p, -0.2 * p, 0.14);
+      j.armR.rotation.set(-0.94 - 0.1 * p, 0.2 * p, -0.14);
+      j.legL.rotation.set(-0.85 * stride - 0.35 * p, 0, 0);
+      j.legR.rotation.set(0.45 * stride - 0.35 * p, 0, 0);
+    }
+  }
+
   public triggerRagdoll(impulse?: THREE.Vector3): void {
     if (!this.body) return;
     this.isRagdoll = true;
+    this.isBailoutRagdoll = false;
     this.ragdollTimer = 0;
+    this.ragdollMinDuration = 0;
+    this.ragdollAutoDuration = 3.8;
     this.isGrounded = false;
     this.isSprinting = false;
 
@@ -780,7 +963,10 @@ export class PlayerController {
     if (!this.body) return;
     const t = this.body.translation();
     this.isRagdoll = false;
+    this.isBailoutRagdoll = false;
     this.ragdollTimer = 0;
+    this.ragdollMinDuration = 0;
+    this.ragdollAutoDuration = 3.8;
 
     this.body.lockRotations(true, true);
     this.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
@@ -796,6 +982,11 @@ export class PlayerController {
   }
 
   public teleport(x: number, y: number, z: number): void {
+    if (this.isDowned) {
+      this.isDowned = false;
+      this.respawnTimer = 0;
+      if (this.health <= 0) this.health = this.maxHealth;
+    }
     if (this.isRagdoll) {
       this.recoverRagdoll();
     }

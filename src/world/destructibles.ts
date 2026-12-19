@@ -32,11 +32,21 @@ export interface DestructibleProp {
   lensGreen?: THREE.Mesh;
   // Glass pane reference (frame stays intact)
   glassPane?: THREE.Mesh;
+  // Optional metadata for storefront glass & custom indoor destructible props
+  label?: string;
+  shatterOnHit?: boolean;
+  isCustom?: boolean;
+  materialKind?: 'wood' | 'glass' | 'metal' | 'concrete';
+  dynamicAge?: number;
+  despawned?: boolean;
 }
+
+const MAX_DYNAMIC_DEBRIS = 64;
 
 export class DestructibleManager {
   public props: DestructibleProp[] = [];
   private propById = new Map<string, DestructibleProp>();
+  private activeDynamicProps: DestructibleProp[] = [];
   private counter = 0;
 
   // Shared geometries & materials for minimal draw-call overhead
@@ -61,6 +71,10 @@ export class DestructibleManager {
   private activeLamps: DestructibleProp[] = [];
 
   private tmpPos = new THREE.Vector3();
+  private tmpQuat = new THREE.Quaternion();
+  private tmpScale = new THREE.Vector3();
+  private tmpDir = new THREE.Vector3();
+  private readonly upAxis = new THREE.Vector3(0, 1, 0);
   private onExplosionCb?: (center: THREE.Vector3, radius: number, force: number) => void;
 
   constructor(
@@ -597,6 +611,151 @@ export class DestructibleManager {
     return prop;
   }
 
+  /**
+   * Registers a standalone shatterable storefront/bank plate-glass window centered at (x, y, z).
+   * If `mesh` is omitted, creates one using the shared translucent plate-glass material.
+   */
+  public addGlassPane(
+    x: number,
+    y: number,
+    z: number,
+    width: number,
+    height: number,
+    rotY: number,
+    mesh?: THREE.Mesh,
+    health = 8
+  ): DestructibleProp {
+    const safeW = Math.max(0.1, width);
+    const safeH = Math.max(0.1, height);
+    const pane = mesh ?? new THREE.Mesh(new THREE.BoxGeometry(safeW, safeH, 0.06), this.matGlass);
+    if (!pane.parent) {
+      pane.position.set(x, y, z);
+      pane.rotation.y = rotY;
+      this.scene.add(pane);
+    }
+
+    const quat = new THREE.Quaternion().setFromAxisAngle(this.upAxis, rotY);
+    const id = this.nextId('glass');
+    const prop: DestructibleProp = {
+      id,
+      kind: 'glass',
+      mesh: pane,
+      glassPane: pane,
+      origin: new THREE.Vector3(x, y, z),
+      halfExtents: new THREE.Vector3(safeW * 0.5, safeH * 0.5, 0.12),
+      mass: 20,
+      staticCollider: null,
+      dynamicBody: null,
+      destroyed: false,
+      health,
+      label: 'LMB · Shatter Storefront Glass',
+      shatterOnHit: true,
+      isCustom: true,
+      materialKind: 'glass',
+    };
+    prop.staticCollider = this.physics.addStaticBox(
+      x,
+      y,
+      z,
+      safeW * 0.5,
+      safeH * 0.5,
+      0.12,
+      { kind: 'destructible', id, object: prop, material: 'glass' },
+      0.4,
+      this.propGroupMask(),
+      quat
+    );
+    this.props.push(prop);
+    this.propById.set(id, prop);
+    return prop;
+  }
+
+  /**
+   * Registers an already-positioned indoor/custom prop (chair, stool, rack, bottles, vase, etc.).
+   * Reads its world transform via updateWorldMatrix and reparents cleanly to the scene when turning dynamic.
+   */
+  public addCustomProp(
+    mesh: THREE.Object3D,
+    halfExtents: THREE.Vector3,
+    mass: number,
+    health: number,
+    material: 'wood' | 'glass' | 'metal' | 'concrete',
+    label?: string
+  ): DestructibleProp {
+    if (!mesh.parent) {
+      this.scene.add(mesh);
+    }
+    mesh.updateWorldMatrix(true, false);
+    mesh.matrixWorld.decompose(this.tmpPos, this.tmpQuat, this.tmpScale);
+
+    const hx = Math.max(0.05, halfExtents.x);
+    const hy = Math.max(0.05, halfExtents.y);
+    const hz = Math.max(0.05, halfExtents.z);
+    const isGlass = material === 'glass';
+    const kind: DestructibleKind = isGlass ? 'glass' : 'crate';
+    const id = this.nextId(kind);
+    const prop: DestructibleProp = {
+      id,
+      kind,
+      mesh,
+      glassPane: isGlass && (mesh as THREE.Mesh).isMesh ? (mesh as THREE.Mesh) : undefined,
+      origin: this.tmpPos.clone(),
+      halfExtents: new THREE.Vector3(hx, hy, hz),
+      mass: Math.max(1, mass),
+      staticCollider: null,
+      dynamicBody: null,
+      destroyed: false,
+      health,
+      label,
+      shatterOnHit: isGlass,
+      isCustom: true,
+      materialKind: material,
+    };
+    prop.staticCollider = this.physics.addStaticBox(
+      this.tmpPos.x,
+      this.tmpPos.y,
+      this.tmpPos.z,
+      hx,
+      hy,
+      hz,
+      { kind: 'destructible', id, object: prop, material },
+      isGlass ? 0.4 : 0.72,
+      this.propGroupMask(),
+      this.tmpQuat.clone()
+    );
+    this.props.push(prop);
+    this.propById.set(id, prop);
+    return prop;
+  }
+
+  private getPropWorldPos(prop: DestructibleProp, out: THREE.Vector3): THREE.Vector3 {
+    if (prop.dynamicBody) {
+      const t = prop.dynamicBody.translation();
+      return out.set(t.x, t.y, t.z);
+    }
+    if (prop.isCustom || (prop.mesh.parent && prop.mesh.parent !== this.scene)) {
+      return out.copy(prop.origin);
+    }
+    return out.copy(prop.mesh.position);
+  }
+
+  private releaseDynamicBody(prop: DestructibleProp, hideMesh: boolean): void {
+    if (prop.dynamicBody) {
+      const t = prop.dynamicBody.translation();
+      prop.origin.set(t.x, t.y, t.z);
+      this.physics.removeBody(prop.dynamicBody);
+      prop.dynamicBody = null;
+    }
+    const idx = this.activeDynamicProps.indexOf(prop);
+    if (idx >= 0) {
+      this.activeDynamicProps.splice(idx, 1);
+    }
+    if (hideMesh) {
+      prop.mesh.visible = false;
+      prop.despawned = true;
+    }
+  }
+
     public damageProp(
     prop: DestructibleProp,
     amount: number,
@@ -638,9 +797,20 @@ export class DestructibleManager {
       prop.staticCollider = null;
     }
 
-    if (prop.kind === 'glass') {
+    if (prop.kind === 'glass' || prop.shatterOnHit) {
       prop.mesh.visible = false;
-      this.vfx.spawnGlassBurst(prop.mesh.position, 28);
+      if (prop.glassPane) prop.glassPane.visible = false;
+      const burstPos = this.getPropWorldPos(prop, this.tmpPos);
+      if (Number.isFinite(hitPoint.x) && Number.isFinite(hitPoint.y) && Number.isFinite(hitPoint.z) && prop.isCustom && prop.glassPane) {
+        burstPos.copy(hitPoint);
+      }
+      if (impulseDir.lengthSq() > 0.001) {
+        this.tmpDir.copy(impulseDir).normalize();
+      } else {
+        this.tmpDir.set(0, 1, 0);
+      }
+      const shardCount = prop.glassPane ? 30 : 20;
+      this.vfx.spawnGlassBurst(burstPos, this.tmpDir, shardCount, 0xb8e6ff);
       this.audio.playGlassShatter();
       return;
     }
@@ -687,6 +857,21 @@ export class DestructibleManager {
       this.audio.playCrash(0.88);
     }
 
+    // Reparent nested custom props to the scene root while preserving exact world transform
+    if (prop.mesh.parent && prop.mesh.parent !== this.scene) {
+      prop.mesh.updateWorldMatrix(true, false);
+      this.scene.attach(prop.mesh);
+    } else if (!prop.mesh.parent) {
+      this.scene.add(prop.mesh);
+    }
+
+    // Cap active dynamic debris bodies so low-tier GPUs/CPUs stay smooth during explosions
+    while (this.activeDynamicProps.length >= MAX_DYNAMIC_DEBRIS) {
+      const oldest = this.activeDynamicProps[0];
+      if (!oldest) break;
+      this.releaseDynamicBody(oldest, Boolean(oldest.isCustom));
+    }
+
     // Spawn dynamic tumbling Rapier rigid body matching current world transform
     const pos = prop.mesh.position;
     const quat = prop.mesh.quaternion;
@@ -708,9 +893,12 @@ export class DestructibleManager {
         )
       );
     const col = this.physics.world.createCollider(colDesc, rb);
-    this.physics.registerBody(rb, { kind: 'destructible', id: prop.id, object: prop, material: 'metal' });
-    this.physics.registerCollider(col, { kind: 'destructible', id: prop.id, object: prop, material: 'metal' });
+    const bodyMat = prop.materialKind ?? (prop.kind === 'crate' ? 'wood' : 'metal');
+    this.physics.registerBody(rb, { kind: 'destructible', id: prop.id, object: prop, material: bodyMat });
+    this.physics.registerCollider(col, { kind: 'destructible', id: prop.id, object: prop, material: bodyMat });
     prop.dynamicBody = rb;
+    prop.dynamicAge = 0;
+    this.activeDynamicProps.push(prop);
 
     const dir = impulseDir.lengthSq() > 0.001 ? impulseDir.clone().normalize() : new THREE.Vector3(0, 1, -1).normalize();
     const scale = Math.min(prop.mass * 16, impulseMag);
@@ -730,15 +918,18 @@ export class DestructibleManager {
     const chainBarrels: DestructibleProp[] = [];
     for (const p of this.props) {
       if (p.destroyed) continue;
-      const d2 = p.mesh.position.distanceToSquared(center);
+      const wp = this.getPropWorldPos(p, this.tmpPos);
+      const d2 = wp.distanceToSquared(center);
       if (d2 > r2) continue;
       const d = Math.sqrt(d2);
       const falloff = 1 - d / radius;
-      const dir = p.mesh.position.clone().sub(center).normalize();
+      const dir = wp.clone().sub(center);
+      if (dir.lengthSq() > 1e-6) dir.normalize();
+      else dir.set(0, 1, 0);
       if (p.kind === 'barrel' && d > 0.2) {
         chainBarrels.push(p);
       } else {
-        this.damageProp(p, 120 * falloff, p.mesh.position, dir, force * 0.04 * falloff);
+        this.damageProp(p, 120 * falloff, wp.clone(), dir, force * 0.04 * falloff);
       }
     }
     // Slight stagger for cinematic barrel chain reactions
@@ -784,11 +975,25 @@ export class DestructibleManager {
         const r = p.dynamicBody.rotation();
         p.mesh.position.set(t.x, t.y, t.z);
         p.mesh.quaternion.set(r.x, r.y, r.z, r.w);
+        p.dynamicAge = (p.dynamicAge ?? 0) + dt;
+        if (p.isCustom && ((p.dynamicBody.isSleeping() && p.dynamicAge > 6) || p.dynamicAge > 22)) {
+          this.releaseDynamicBody(p, false);
+        }
       }
-      // Distance-cull small street props across color, SSAO, and shadow passes for high FPS
-      if (p.kind !== 'gate' && !(p.destroyed && (p.kind === 'glass' || p.kind === 'barrel'))) {
-        const cullDist = p.kind === 'lamp' || p.kind === 'trafficLight' ? 230 : 165;
-        p.mesh.visible = p.mesh.position.distanceToSquared(cameraPos) < cullDist * cullDist;
+      // Distance-cull small street & indoor props across color, SSAO, and shadow passes for high FPS
+      if (
+        p.kind !== 'gate' &&
+        !p.despawned &&
+        !(p.destroyed && (p.kind === 'glass' || p.kind === 'barrel' || p.shatterOnHit))
+      ) {
+        const wp = this.getPropWorldPos(p, this.tmpPos);
+        const cullDist =
+          p.kind === 'lamp' || p.kind === 'trafficLight'
+            ? 230
+            : p.isCustom && p.glassPane
+              ? 220
+              : 165;
+        p.mesh.visible = wp.distanceToSquared(cameraPos) < cullDist * cullDist;
       }
       if (p.spraying && p.sprayTimer && p.sprayTimer > 0) {
         p.sprayTimer -= dt;
