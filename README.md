@@ -1,12 +1,13 @@
 # SAN SOLIS — GTA 6 Clone
 
-GTA 6 SF version
-based on San Fransisco bay area
+GTA 6 SF version based on San Fransisco bay area
 utilized agents:
+chatGPT luna 6
 chatGPT astra 6.3
 gemini 4 neon
 gemini 4 carbon
 gemini 4 hydrogen
+gemini 4 helium
 Claude Opus 5.5
 Directed over 30 subagents over a course of 2 weeks to build this, also using around 350 dollars of tokens
 
